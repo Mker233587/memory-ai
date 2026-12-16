@@ -160,7 +160,10 @@
       data: []
     };
 
-    function logout() { localStorage.clear(); location.href = 'login.html'; }
+    function logout() {
+      localStorage.removeItem('token');
+      location.href = 'login.html';
+    }
 
     async function clearAllData() {
       if (!confirm('确定要清空你的所有记忆数据吗？此操作不可恢复！')) return;
