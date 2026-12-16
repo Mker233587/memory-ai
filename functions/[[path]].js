@@ -1,6 +1,3 @@
-// ========== 配置区 ==========
-const JWT_SECRET = 'lwv3uw2dai3n1ny2gi';
-
 // ========== 基础工具 ==========
 async function createToken(userId, secret) {
   const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
@@ -514,18 +511,18 @@ export async function onRequest(context) {
       if (exist) return json({ error: '用户名已存在' }, 400);
       const hash = await hashPassword(password);
       const result = await env.DB.prepare('INSERT INTO users (username, password_hash) VALUES (?, ?)').bind(username, hash).run();
-      return json({ token: await createToken(result.meta.last_row_id, JWT_SECRET) });
+      return json({ token: await createToken(result.meta.last_row_id, env.JWT_SECRET) });
     } else if (action === 'login') {
       const user = await env.DB.prepare('SELECT id, password_hash FROM users WHERE username = ?').bind(username).first();
       if (!user || !(await verifyPassword(password, user.password_hash))) return json({ error: '用户名或密码错误' }, 401);
-      return json({ token: await createToken(user.id, JWT_SECRET) });
+      return json({ token: await createToken(user.id, env.JWT_SECRET) });
     }
     return json({ error: '无效操作' }, 400);
   }
 
   const authHeader = request.headers.get('Authorization');
   if (!authHeader || !authHeader.startsWith('Bearer ')) return new Response('Unauthorized', { status: 401 });
-  const userId = await verifyToken(authHeader.replace('Bearer ', ''), JWT_SECRET);
+  const userId = await verifyToken(authHeader.replace('Bearer ', ''), env.JWT_SECRET);
   if (!userId) return new Response('Unauthorized', { status: 401 });
 
   if (url.pathname === '/api/admin' && request.method === 'GET') {
