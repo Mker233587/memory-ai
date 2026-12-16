@@ -34,9 +34,22 @@
     const API_BASE = 'https://memory-ai-assistant.lwy520.workers.dev'; // 修改为Worker地址或自定义域名
     const token = localStorage.getItem('token');
     if (!token) location.href = 'login.html';
-    let cId = null, sessionId = Date.now().toString();
 
-    function logout() { localStorage.clear(); location.href = 'login.html'; }
+    // ===== 改动 1：sessionId 持久化 =====
+    // 首次加载生成并存到 localStorage，后续加载复用同一个；登出时不清除
+    let cId = null;
+    let sessionId = localStorage.getItem('chat_session_id');
+    if (!sessionId) {
+      sessionId = Date.now().toString();
+      localStorage.setItem('chat_session_id', sessionId);
+    }
+
+    // ===== 改动 2：logout 只删 token，保留 sessionId =====
+    function logout() {
+      localStorage.removeItem('token');
+      location.href = 'login.html';
+    }
+
     function add(text, role) {
       const div = document.createElement('div');
       div.className = 'message ' + role;
