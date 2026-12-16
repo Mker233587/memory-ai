@@ -67,19 +67,129 @@ async function listRepoFiles(env, dir = '', repoOverride, branchOverride) {
   return data.map(item => item.type === 'dir' ? `[目录] ${item.path}` : `[文件] ${item.path} (${item.size} 字节)`).join('\n') || '空目录';
 }
 
-async function readRepoFile(env, filePath, repoOverride, branchOverride) {
+async function readRepoFileRange(env, filePath, repoOverride, branchOverride, startLine, endLine) {
   const repo = repoOverride || env.GITHUB_REPO || 'Mker233587/memory-ai';
   const branch = branchOverride || env.GITHUB_BRANCH || 'main';
   const clean = (filePath || '').replace(/^\/+|\/+$/g, '');
   if (!clean) return '错误：请提供文件路径';
-  const path = '/contents/' + clean.split('/').map(encodeURIComponent).join('/');
-  const data = await githubFetch(env, repo, path, branch);
+  const data = await githubFetch(env, repo, '/contents/' + clean.split('/').map(encodeURIComponent).join('/'), branch);
   if (Array.isArray(data)) return `错误：${clean} 是目录`;
-  if (!data.content) return `文件 ${clean} 无 content`;
-  let text = base64ToUtf8(data.content);
+  const full = base64ToUtf8(data.content || '');
+  const lines = full.split('\n');
+  const total = lines.length;
+  const s = Math.max(1, startLine || 1);
+  const e = Math.min(total, endLine || total);
+  const slice = lines.slice(s - 1, e).join('\n');
+  const header = `=== ${data.path} (共 ${total} 行，当前显示第 ${s}-${e} 行) ===\n`;
   const MAX = 30000;
-  if (text.length > MAX) text = text.slice(0, MAX) + `\n\n...（截断，原 ${data.size} 字节）`;
-  return `=== ${data.path} ===\n${text}`;
+  if (slice.length > MAX) return header + slice.slice(0, MAX) + `\n...(本段过长已截断，请缩小 start_line/end_line 范围)`;
+  return header + slice + (e < total ? `\n...(还有 ${total - e} 行未显示，可继续传 start_line=${e + 1})` : '');
+}
+
+async function githubApi(env, method, repo, path, body) {
+  const url = `https://api.github.com/repos/${repo}${path}`;
+  const headers = { 'Accept': 'application/vnd.github+json', 'User-Agent': 'memory-ai-assistant' };
+  if (env.GITHUB_TOKEN) headers['Authorization'] = `Bearer ${env.GITHUB_TOKEN}`;
+  if (body) headers['Content-Type'] = 'application/json';
+  const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`GitHub API ${res.status}: ${text.slice(0, 300)}`);
+  }
+  if (res.status === 204) return {};
+  return res.json();
+}
+
+function normalizeDraftBranch(branch) {
+  if (!branch) return 'ai/draft-' + Date.now();
+  let b = branch.trim();
+  if (!b.startsWith('ai/')) b = 'ai/' + b;
+  return b;
+}
+
+function draftPreviewUrl(branch) {
+  const slug = branch.toLowerCase().replace(/\//g, '-').replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-');
+  return `https://${slug}.memory-ai.pages.dev`;
+}
+
+async function ensureDraftBranch(env, repo, branch) {
+  try {
+    await githubApi(env, 'GET', repo, `/git/ref/heads/${branch}`);
+    return;
+  } catch (e) {}
+  const mainRef = await githubApi(env, 'GET', repo, '/git/ref/heads/main');
+  await githubApi(env, 'POST', repo, '/git/refs', {
+    ref: 'refs/heads/' + branch,
+    sha: mainRef.object.sha
+  });
+}
+
+async function writeRepoFileRaw(env, repo, filePath, content, branch, message) {
+  const b = normalizeDraftBranch(branch);
+  await ensureDraftBranch(env, repo, b);
+  const cleanPath = filePath.replace(/^\/+/, '');
+  let existingSha = null;
+  try {
+    const existing = await githubApi(env, 'GET', repo, `/contents/${cleanPath.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(b)}`);
+    if (existing && existing.sha) existingSha = existing.sha;
+  } catch (e) {}
+  const b64 = btoa(unescape(encodeURIComponent(content)));
+  const body = { message: message || 'ai update ' + cleanPath, content: b64, branch: b };
+  if (existingSha) body.sha = existingSha;
+  await githubApi(env, 'PUT', repo, `/contents/${cleanPath.split('/').map(encodeURIComponent).join('/')}`, body);
+  return { path: cleanPath, branch: b, previewUrl: draftPreviewUrl(b), previewNote: 'Cloudflare Pages 约 1 分钟后生成预览，若 404 请稍等再刷新' };
+}
+
+async function readRepoFileFull(env, repo, filePath, branch) {
+  const cleanPath = filePath.replace(/^\/+/, '');
+  const data = await githubApi(env, 'GET', repo, `/contents/${cleanPath.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(branch || 'main')}`);
+  if (Array.isArray(data)) throw new Error(cleanPath + ' 是目录');
+  if (!data.content) throw new Error('文件无内容');
+  return { content: base64ToUtf8(data.content), sha: data.sha };
+}
+
+async function patchRepoFile(env, repo, filePath, oldStr, newStr, branch, message) {
+  const b = normalizeDraftBranch(branch);
+  await ensureDraftBranch(env, repo, b);
+  let baseContent;
+  try {
+    const draftFile = await readRepoFileFull(env, repo, filePath, b);
+    baseContent = draftFile.content;
+  } catch (e) {
+    const mainFile = await readRepoFileFull(env, repo, filePath, 'main');
+    baseContent = mainFile.content;
+  }
+  const idx = baseContent.indexOf(oldStr);
+  if (idx === -1) throw new Error('未找到 old_str，请先读取文件确认原文（注意空格/换行）');
+  if (baseContent.indexOf(oldStr, idx + 1) !== -1) throw new Error('old_str 匹配到多处，请提供更长的上下文确保唯一');
+  const updated = baseContent.slice(0, idx) + newStr + baseContent.slice(idx + oldStr.length);
+  return await writeRepoFileRaw(env, repo, filePath, updated, b, message || 'ai patch ' + filePath);
+}
+
+async function deleteDraftBranch(env, repo, branch) {
+  const b = normalizeDraftBranch(branch);
+  await githubApi(env, 'DELETE', repo, `/git/refs/heads/${b}`);
+  return { branch: b, deleted: true };
+}
+
+async function mergeDraftToMain(env, repo, branch, title, bodyText) {
+  const b = normalizeDraftBranch(branch);
+  let pr = null;
+  try {
+    pr = await githubApi(env, 'POST', repo, '/pulls', {
+      title: title || ('AI 修改: ' + b),
+      head: b,
+      base: 'main',
+      body: bodyText || '由 AI 在草稿分支修改，用户确认后合并。'
+    });
+  } catch (e) {
+    const owner = repo.split('/')[0];
+    const list = await githubApi(env, 'GET', repo, `/pulls?state=open&head=${encodeURIComponent(owner + ':' + b)}`);
+    if (list && list.length > 0) pr = list[0];
+    else throw e;
+  }
+  await githubApi(env, 'PUT', repo, `/pulls/${pr.number}/merge`, { merge_method: 'squash' });
+  return { merged: true, pr: pr.number, branch: b, url: pr.html_url };
 }
 
 // ========== 代码索引：正则提函数名 ==========
@@ -778,12 +888,21 @@ ${snippetsText || '暂无'}
 ${shortTerm || '暂无'}
 ${projectsListText}${personalityText}${bugAskText}
 你还可以使用工具实时读取用户的 GitHub 代码仓库（默认 ${repo}）。若已知项目列表里给了具体仓库，优先读对应项目。当用户询问项目代码、文件内容、某个功能/函数的实现，或让你分析/改进代码时，请先用 list_repo_files 查看文件结构，再用 read_repo_file 读取相关文件，不要凭空猜测代码。若与代码无关，不要调用工具。
+写入规则（严格遵守）：
+1. 修改代码只能在以 ai/ 开头的草稿分支上进行，绝不直接修改 main。
+2. 大文件（>30KB）不要用 write_repo_file 全量覆盖；先 read_repo_file 按行查看，再用 patch_repo_file 局部替换。
+3. 改完后把草稿分支名和预览地址（https://<分支名斜杠换横杠>.memory-ai.pages.dev）告诉用户，提醒等约 1 分钟；让用户打开预览验证，不要自动合并。
+4. 只有用户明确说"合并/可以了/发布"才调用 merge_draft_branch；用户说"回退/取消/不要了"则调用 delete_draft_branch。
 
 请基于以上所有记忆和个性化要求回答用户问题。`;
 
     const tools = [
-      { type: 'function', function: { name: 'list_repo_files', description: '列出 GitHub 仓库指定目录下的文件和文件夹', parameters: { type: 'object', properties: { path: { type: 'string', description: '目录路径，留空表示根目录' }, repo: { type: 'string', description: '仓库全名（可选）' }, branch: { type: 'string', description: '分支（可选）' } } } } },
-      { type: 'function', function: { name: 'read_repo_file', description: '读取 GitHub 仓库中指定文件的完整内容', parameters: { type: 'object', properties: { path: { type: 'string', description: '文件路径' }, repo: { type: 'string', description: '仓库全名（可选）' }, branch: { type: 'string', description: '分支（可选）' } }, required: ['path'] } } }
+      { type: 'function', function: { name: 'list_repo_files', description: '列出 GitHub 仓库指定目录下的文件和文件夹', parameters: { type: 'object', properties: { path: { type: 'string', description: '目录路径，留空表示根目录' }, repo: { type: 'string', description: '仓库全名（可选）' }, branch: { type: 'string', description: '分支（可选，默认 main）' } } } } },
+      { type: 'function', function: { name: 'read_repo_file', description: '读取 GitHub 仓库中指定文件的内容。大文件可传 start_line/end_line 按行读取。', parameters: { type: 'object', properties: { path: { type: 'string', description: '文件路径' }, repo: { type: 'string', description: '仓库全名（可选）' }, branch: { type: 'string', description: '分支（可选，默认 main）' }, start_line: { type: 'number', description: '起始行号（从 1 开始，可选）' }, end_line: { type: 'number', description: '结束行号（可选）' } }, required: ['path'] } } },
+      { type: 'function', function: { name: 'patch_repo_file', description: '在草稿分支上局部修改文件（推荐：只替换需要改的一段，避免写坏大文件）。自动创建 ai/ 开头的草稿分支。', parameters: { type: 'object', properties: { path: { type: 'string' }, old_str: { type: 'string' }, new_str: { type: 'string' }, branch: { type: 'string' }, message: { type: 'string' }, repo: { type: 'string' } }, required: ['path', 'old_str', 'new_str'] } } },
+      { type: 'function', function: { name: 'write_repo_file', description: '把完整内容写入草稿分支的文件（适合新建文件或小文件；大文件请用 patch_repo_file）。', parameters: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' }, branch: { type: 'string' }, message: { type: 'string' }, repo: { type: 'string' } }, required: ['path', 'content'] } } },
+      { type: 'function', function: { name: 'merge_draft_branch', description: '用户明确同意合并后，将草稿分支通过 PR 合并到 main。', parameters: { type: 'object', properties: { branch: { type: 'string' }, title: { type: 'string' }, body: { type: 'string' }, repo: { type: 'string' } }, required: ['branch'] } } },
+      { type: 'function', function: { name: 'delete_draft_branch', description: '用户要求回退/放弃时，删除草稿分支（不影响 main）。', parameters: { type: 'object', properties: { branch: { type: 'string' }, repo: { type: 'string' } }, required: ['branch'] } } }
     ];
 
     const messages = [{ role: 'system', content: systemPrompt }, { role: 'user', content: message }];
@@ -812,9 +931,14 @@ ${projectsListText}${personalityText}${bugAskText}
             try { args = JSON.parse(tc.function.arguments || '{}'); } catch(e) {}
             let toolResult = '';
             try {
-              if (tc.function.name === 'list_repo_files') toolResult = await listRepoFiles(env, args.path || '', args.repo, args.branch);
-              else if (tc.function.name === 'read_repo_file') toolResult = await readRepoFile(env, args.path || '', args.repo, args.branch);
-              else toolResult = '未知工具: ' + tc.function.name;
+              const repoName = args.repo || env.GITHUB_REPO || 'Mker233587/memory-ai';
+                if (tc.function.name === 'list_repo_files') toolResult = await listRepoFiles(env, args.path || '', args.repo, args.branch);
+                else if (tc.function.name === 'read_repo_file') toolResult = await readRepoFileRange(env, args.path || '', args.repo, args.branch, args.start_line, args.end_line);
+                else if (tc.function.name === 'patch_repo_file') toolResult = JSON.stringify(await patchRepoFile(env, repoName, args.path, args.old_str, args.new_str, args.branch, args.message));
+                else if (tc.function.name === 'write_repo_file') toolResult = JSON.stringify(await writeRepoFileRaw(env, repoName, args.path, args.content, args.branch, args.message));
+                else if (tc.function.name === 'merge_draft_branch') toolResult = JSON.stringify(await mergeDraftToMain(env, repoName, args.branch, args.title, args.body));
+                else if (tc.function.name === 'delete_draft_branch') toolResult = JSON.stringify(await deleteDraftBranch(env, repoName, args.branch));
+                else toolResult = '未知工具: ' + tc.function.name;
             } catch(e) { toolResult = '工具执行失败: ' + (e.message || e); }
             messages.push({ role: 'tool', tool_call_id: tc.id, content: toolResult });
           }
