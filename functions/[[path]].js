@@ -484,6 +484,13 @@ export async function onRequest(context) {
 
   const url = new URL(request.url);
 
+  const isApi = url.pathname.startsWith('/api/');
+  const isChatPost = url.pathname === '/chat' && request.method === 'POST';
+
+  if (!isApi && !isChatPost) {
+    return context.next();
+  }
+
   if (url.pathname === '/api/auth' && request.method === 'POST') {
     const body = await request.json();
     const { action, username, password } = body;
