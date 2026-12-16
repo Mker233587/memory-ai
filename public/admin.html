@@ -21,6 +21,120 @@
     button.save-btn { background: #059669; margin-left: 8px; }
     button.delete-btn { background: #dc2626; margin-left: 4px; }
     .action-bar { display: flex; gap: 10px; align-items: center; margin-bottom: 20px; flex-wrap: wrap; }
+
+    /* ===== 新增：对话记录区块样式 ===== */
+    .chat-toolbar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+    .chat-toolbar input[type="text"] {
+      flex: 1; min-width: 180px; padding: 8px 12px;
+      background: #0f172a; border: 1px solid #334155; border-radius: 8px;
+      color: #f8fafc; font-size: 0.85rem; outline: none;
+    }
+    .chat-toolbar input[type="text"]:focus { border-color: #3b82f6; }
+    .chat-toolbar button {
+      margin-bottom: 0; padding: 8px 12px; font-size: 0.85rem;
+      background: #334155;
+    }
+    .chat-toolbar button:hover:not(:disabled) { background: #475569; }
+    .chat-toolbar button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .chat-toolbar button.primary { background: #2563eb; }
+    .chat-toolbar button.primary:hover:not(:disabled) { background: #3b82f6; }
+    .chat-toolbar button.danger { background: #7f1d1d; }
+    .chat-toolbar button.danger:hover:not(:disabled) { background: #991b1b; }
+
+    .chat-session {
+      background: #0f172a; border-radius: 10px; margin-bottom: 12px;
+      overflow: hidden; border: 1px solid transparent;
+    }
+    .chat-session.has-selected { border-color: #3b82f6; }
+    .chat-session-header {
+      padding: 10px 14px; display: flex; align-items: center;
+      gap: 10px; cursor: pointer; border-bottom: 1px solid #334155;
+    }
+    .chat-session-header:hover { background: #1e293b; }
+    .chat-session.collapsed .chat-session-header { border-bottom: none; }
+    .chat-session-check {
+      width: 16px; height: 16px; accent-color: #3b82f6;
+      cursor: pointer; flex-shrink: 0;
+    }
+    .chat-msg-check {
+      width: 14px; height: 14px; accent-color: #3b82f6;
+      cursor: pointer; flex-shrink: 0; margin-top: 6px;
+    }
+    .chat-session-title {
+      flex: 1; display: flex; flex-wrap: wrap;
+      gap: 10px; align-items: center; min-width: 0;
+    }
+    .chat-session-id {
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 0.8rem; color: #60a5fa; background: #1e293b;
+      padding: 2px 6px; border-radius: 4px;
+    }
+    .chat-session-meta {
+      color: #94a3b8; font-size: 0.8rem;
+      display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    }
+    .chat-session-meta .count { color: #f59e0b; }
+    .chat-session-meta .sel-count { color: #60a5fa; font-weight: 600; }
+    .chat-session-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .chat-session-actions button {
+      margin-bottom: 0; padding: 3px 8px; font-size: 0.75rem;
+      background: transparent; color: #94a3b8;
+      border: 1px solid #334155; border-radius: 6px;
+    }
+    .chat-session-actions button:hover {
+      color: #f8fafc; border-color: #475569; background: transparent;
+    }
+    .chat-session-body {
+      padding: 10px 14px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .chat-session.collapsed .chat-session-body { display: none; }
+
+    .chat-message {
+      display: flex; gap: 8px; align-items: flex-start;
+      padding: 4px; border-radius: 6px;
+    }
+    .chat-message:hover { background: rgba(255,255,255,0.02); }
+    .chat-message.selected { background: rgba(59, 130, 246, 0.12); }
+    .chat-message .avatar {
+      flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.75rem; font-weight: 600;
+    }
+    .chat-message.user .avatar { background: #2563eb; color: #fff; }
+    .chat-message.assistant .avatar { background: #334155; color: #94a3b8; }
+    .chat-message .content-wrap { flex: 1; min-width: 0; }
+    .chat-message .meta {
+      display: flex; gap: 6px; align-items: center;
+      font-size: 0.7rem; color: #94a3b8; margin-bottom: 3px;
+    }
+    .chat-message .role-label { font-weight: 600; }
+    .chat-message.user .role-label { color: #93c5fd; }
+    .chat-message.assistant .role-label { color: #cbd5e1; }
+    .chat-message .content {
+      background: #1e293b; padding: 8px 12px; border-radius: 8px;
+      line-height: 1.5; font-size: 0.85rem;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .chat-message.user .content { background: #1e3a8a; }
+    .chat-message.selected .content { box-shadow: 0 0 0 2px #3b82f6; }
+    .chat-message .copy-btn {
+      margin-left: auto; padding: 1px 6px; font-size: 0.65rem;
+      background: transparent; border: 1px solid #334155; color: #94a3b8;
+      border-radius: 4px; opacity: 0; transition: opacity 0.15s;
+    }
+    .chat-message:hover .copy-btn { opacity: 1; }
+    .chat-message .copy-btn:hover {
+      color: #f8fafc; border-color: #60a5fa; background: transparent;
+    }
+
+    .chat-toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: #059669; color: #fff; padding: 10px 20px;
+      border-radius: 8px; font-size: 0.85rem;
+      opacity: 0; transition: opacity 0.2s;
+      pointer-events: none; z-index: 1000;
+    }
+    .chat-toast.show { opacity: 1; }
   </style>
 </head>
 <body>
@@ -31,11 +145,20 @@
     <button class="danger" onclick="clearAllData()">⚠️ 清空所有记忆</button>
   </div>
   <div id="content">加载中...</div>
+  <div class="chat-toast" id="chat-toast">已复制</div>
 
   <script>
     const API_BASE = 'https://memory-ai-assistant.lwy520.workers.dev';
     const token = localStorage.getItem('token');
     if (!token) location.href = 'login.html';
+
+    // ===== 新增：对话记录状态 =====
+    const chatState = {
+      filter: '',
+      selected: new Set(),
+      collapsed: new Set(),
+      data: []
+    };
 
     function logout() { localStorage.clear(); location.href = 'login.html'; }
 
@@ -68,6 +191,14 @@
       }
     }
 
+    // ===== 原有：转义函数（供新增对话区块使用） =====
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => (
+        {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]
+      ));
+    }
+
+    // ===== 原有：表格渲染（一字未改） =====
     function renderTable(title, rows, columns, tableName) {
       if (!rows || rows.length === 0) {
         return `<div class="section"><h2>${title} (0)</h2><div class="empty">暂无数据</div></div>`;
@@ -91,8 +222,370 @@
       return html;
     }
 
+    // ===== 新增：对话记录区块渲染 =====
+    function renderChatHistory(chatHistory) {
+      if (!chatHistory || chatHistory.length === 0) {
+        return `<div class="section">
+          <h2>💬 对话记录 (0)</h2>
+          <div class="empty">暂无对话记录</div>
+        </div>`;
+      }
+
+      // 按 session_id 分组
+      const sessionsMap = {};
+      chatHistory.forEach(m => {
+        if (!sessionsMap[m.session_id]) sessionsMap[m.session_id] = [];
+        sessionsMap[m.session_id].push(m);
+      });
+
+      // 组内按时间升序，组间按开始时间倒序
+      const sessions = Object.entries(sessionsMap).map(([sessionId, messages]) => {
+        messages.sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
+        return {
+          session_id: sessionId,
+          messages: messages,
+          start_time: messages[0]?.created_at || ''
+        };
+      }).sort((a, b) => (b.start_time || '').localeCompare(a.start_time || ''));
+
+      chatState.data = sessions;
+
+      const totalMessages = chatHistory.length;
+      const totalSessions = sessions.length;
+
+      return `<div class="section">
+        <h2>💬 对话记录 (${totalSessions} 个会话 · ${totalMessages} 条消息)</h2>
+        <div class="chat-toolbar">
+          <input type="text" id="chat-search" placeholder="🔍 搜索消息内容..." value="${escapeHtml(chatState.filter)}">
+          <button id="chat-select-all-btn">全选可见 (0)</button>
+          <button id="chat-clear-selection-btn" class="danger">清空选择</button>
+          <button id="chat-copy-selected-btn" class="primary" disabled>📋 复制选中 (0)</button>
+          <button id="chat-copy-all-btn">📋 复制全部</button>
+          <button id="chat-expand-all-btn">全部展开</button>
+          <button id="chat-collapse-all-btn">全部折叠</button>
+        </div>
+        <div id="chat-sessions"></div>
+      </div>`;
+    }
+
+    function msgKey(sessionId, msgId) {
+      return sessionId + '::' + msgId;
+    }
+
+    function getSessionSelectionState(sessionId) {
+      const session = chatState.data.find(s => s.session_id === sessionId);
+      if (!session) return 'none';
+      const total = session.messages.length;
+      let sel = 0;
+      session.messages.forEach(m => {
+        if (chatState.selected.has(msgKey(sessionId, m.id))) sel++;
+      });
+      if (sel === 0) return 'none';
+      if (sel === total) return 'all';
+      return 'some';
+    }
+
+    function renderChatSessionsHtml() {
+      const sessionsEl = document.getElementById('chat-sessions');
+      if (!sessionsEl) return;
+
+      const q = chatState.filter.trim().toLowerCase();
+
+      const filtered = chatState.data.map(session => {
+        const messages = q
+          ? session.messages.filter(m => (m.content || '').toLowerCase().includes(q))
+          : session.messages;
+        if (messages.length === 0) return null;
+        return { ...session, visibleMessages: messages };
+      }).filter(Boolean);
+
+      // 工具栏按钮状态
+      const visibleCount = filtered.reduce((s, x) => s + x.visibleMessages.length, 0);
+      const selectAllBtn = document.getElementById('chat-select-all-btn');
+      if (selectAllBtn) {
+        selectAllBtn.textContent = '全选可见 (' + visibleCount + ')';
+        selectAllBtn.disabled = visibleCount === 0;
+      }
+      const clearBtn = document.getElementById('chat-clear-selection-btn');
+      if (clearBtn) clearBtn.disabled = chatState.selected.size === 0;
+      const copySelBtn = document.getElementById('chat-copy-selected-btn');
+      if (copySelBtn) {
+        copySelBtn.textContent = '📋 复制选中 (' + chatState.selected.size + ')';
+        copySelBtn.disabled = chatState.selected.size === 0;
+      }
+
+      if (filtered.length === 0) {
+        sessionsEl.innerHTML = '<div class="empty">没有找到匹配的消息</div>';
+        return;
+      }
+
+      sessionsEl.innerHTML = filtered.map(session => {
+        const original = chatState.data.find(s => s.session_id === session.session_id);
+        const sessionState = getSessionSelectionState(session.session_id);
+        const isCollapsed = chatState.collapsed.has(session.session_id);
+        const hasSelected = sessionState !== 'none';
+        const startTime = session.messages[0]?.created_at?.slice(0, 16) || '';
+        const visibleMsgs = session.visibleMessages.length;
+        const totalMsgs = original.messages.length;
+        const countLabel = visibleMsgs === totalMsgs
+          ? visibleMsgs + ' 条消息'
+          : visibleMsgs + '/' + totalMsgs + ' 条消息';
+
+        let selInSession = 0;
+        original.messages.forEach(m => {
+          if (chatState.selected.has(msgKey(session.session_id, m.id))) selInSession++;
+        });
+        const selLabel = selInSession > 0
+          ? '<span class="sel-count">已选 ' + selInSession + '/' + totalMsgs + '</span>'
+          : '';
+
+        const msgsHtml = session.visibleMessages.map(m => {
+          const isUser = m.role === 'user';
+          const avatar = isUser ? '我' : 'AI';
+          const roleLabel = isUser ? '用户' : '助手';
+          const time = (m.created_at || '').slice(11, 19);
+          const key = msgKey(session.session_id, m.id);
+          const isSelected = chatState.selected.has(key);
+
+          return '<div class="chat-message ' + m.role + (isSelected ? ' selected' : '') +
+            '" data-key="' + escapeHtml(key) + '">' +
+            '<input type="checkbox" class="chat-msg-check"' + (isSelected ? ' checked' : '') + '>' +
+            '<div class="avatar">' + avatar + '</div>' +
+            '<div class="content-wrap">' +
+              '<div class="meta">' +
+                '<span class="role-label">' + roleLabel + '</span>' +
+                '<span>' + escapeHtml(time) + '</span>' +
+                '<button class="copy-btn">复制</button>' +
+              '</div>' +
+              '<div class="content">' + escapeHtml(m.content) + '</div>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+
+        return '<div class="chat-session' + (isCollapsed ? ' collapsed' : '') +
+                (hasSelected ? ' has-selected' : '') +
+                '" data-session="' + escapeHtml(session.session_id) + '">' +
+          '<div class="chat-session-header">' +
+            '<input type="checkbox" class="chat-session-check"' +
+              (sessionState === 'all' ? ' checked' : '') + '>' +
+            '<div class="chat-session-title">' +
+              '<span class="chat-session-id">' + escapeHtml(session.session_id) + '</span>' +
+              '<span class="chat-session-meta">' +
+                '<span>📅 ' + escapeHtml(startTime) + '</span>' +
+                '<span class="count">' + countLabel + '</span>' +
+                selLabel +
+              '</span>' +
+            '</div>' +
+            '<div class="chat-session-actions">' +
+              '<button class="chat-copy-session-btn">📋 复制会话</button>' +
+              '<button class="chat-toggle-btn">' + (isCollapsed ? '展开 ▼' : '收起 ▲') + '</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="chat-session-body">' + msgsHtml + '</div>' +
+        '</div>';
+      }).join('');
+
+      // 三态 indeterminate
+      document.querySelectorAll('.chat-session').forEach(el => {
+        const sessionId = el.dataset.session;
+        const sessionState = getSessionSelectionState(sessionId);
+        const cb = el.querySelector('.chat-session-check');
+        if (cb) cb.indeterminate = (sessionState === 'some');
+      });
+
+      bindChatEvents();
+    }
+
+    function bindChatEvents() {
+      document.querySelectorAll('.chat-msg-check').forEach(cb => {
+        cb.addEventListener('change', e => {
+          const key = e.target.closest('.chat-message').dataset.key;
+          if (e.target.checked) chatState.selected.add(key);
+          else chatState.selected.delete(key);
+          renderChatSessionsHtml();
+        });
+        cb.addEventListener('click', e => e.stopPropagation());
+      });
+
+      document.querySelectorAll('.chat-session-check').forEach(cb => {
+        cb.addEventListener('change', e => {
+          const sessionId = e.target.closest('.chat-session').dataset.session;
+          const session = chatState.data.find(s => s.session_id === sessionId);
+          if (!session) return;
+          const currentState = getSessionSelectionState(sessionId);
+          if (currentState === 'all') {
+            session.messages.forEach(m => chatState.selected.delete(msgKey(sessionId, m.id)));
+          } else {
+            session.messages.forEach(m => chatState.selected.add(msgKey(sessionId, m.id)));
+          }
+          renderChatSessionsHtml();
+        });
+        cb.addEventListener('click', e => e.stopPropagation());
+      });
+
+      document.querySelectorAll('.chat-session-header').forEach(h => {
+        h.addEventListener('click', e => {
+          if (e.target.closest('input, button')) return;
+          const sessionId = h.closest('.chat-session').dataset.session;
+          if (chatState.collapsed.has(sessionId)) chatState.collapsed.delete(sessionId);
+          else chatState.collapsed.add(sessionId);
+          renderChatSessionsHtml();
+        });
+      });
+
+      document.querySelectorAll('.chat-copy-session-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const sessionId = btn.closest('.chat-session').dataset.session;
+          copyChatSession(sessionId);
+        });
+      });
+
+      document.querySelectorAll('.chat-message .copy-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const content = btn.closest('.chat-message').querySelector('.content').innerText;
+          copyChatText(content);
+          showChatToast('已复制消息');
+        });
+      });
+    }
+
+    function bindChatToolbarEvents() {
+      const searchInput = document.getElementById('chat-search');
+      if (searchInput) {
+        searchInput.addEventListener('input', e => {
+          chatState.filter = e.target.value;
+          renderChatSessionsHtml();
+        });
+      }
+
+      const selectAllBtn = document.getElementById('chat-select-all-btn');
+      if (selectAllBtn) {
+        selectAllBtn.addEventListener('click', () => {
+          const q = chatState.filter.trim().toLowerCase();
+          chatState.data.forEach(session => {
+            session.messages.forEach(m => {
+              const visible = !q || (m.content || '').toLowerCase().includes(q);
+              if (visible) chatState.selected.add(msgKey(session.session_id, m.id));
+            });
+          });
+          renderChatSessionsHtml();
+        });
+      }
+
+      const clearBtn = document.getElementById('chat-clear-selection-btn');
+      if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+          chatState.selected.clear();
+          renderChatSessionsHtml();
+        });
+      }
+
+      const copySelBtn = document.getElementById('chat-copy-selected-btn');
+      if (copySelBtn) {
+        copySelBtn.addEventListener('click', () => copySelectedChat());
+      }
+
+      const copyAllBtn = document.getElementById('chat-copy-all-btn');
+      if (copyAllBtn) {
+        copyAllBtn.addEventListener('click', () => copyAllChat());
+      }
+
+      const expandAllBtn = document.getElementById('chat-expand-all-btn');
+      if (expandAllBtn) {
+        expandAllBtn.addEventListener('click', () => {
+          chatState.collapsed.clear();
+          renderChatSessionsHtml();
+        });
+      }
+
+      const collapseAllBtn = document.getElementById('chat-collapse-all-btn');
+      if (collapseAllBtn) {
+        collapseAllBtn.addEventListener('click', () => {
+          chatState.data.forEach(s => chatState.collapsed.add(s.session_id));
+          renderChatSessionsHtml();
+        });
+      }
+    }
+
+    function copyChatSession(sessionId) {
+      const session = chatState.data.find(s => s.session_id === sessionId);
+      if (!session) return;
+      const lines = session.messages.map(m => {
+        const role = m.role === 'user' ? '用户' : '助手';
+        return '[' + m.created_at + '] ' + role + ': ' + m.content;
+      });
+      copyChatText('=== 会话 ' + sessionId + ' ===\n' + lines.join('\n'));
+      showChatToast('已复制整个会话');
+    }
+
+    function copySelectedChat() {
+      if (chatState.selected.size === 0) return;
+      const parts = [];
+      chatState.data.forEach(session => {
+        const lines = [];
+        session.messages.forEach(m => {
+          if (!chatState.selected.has(msgKey(session.session_id, m.id))) return;
+          const role = m.role === 'user' ? '用户' : '助手';
+          lines.push('[' + m.created_at + '] ' + role + ': ' + m.content);
+        });
+        if (lines.length > 0) {
+          parts.push('=== 会话 ' + session.session_id + ' ===\n' + lines.join('\n'));
+        }
+      });
+      copyChatText(parts.join('\n\n'));
+      showChatToast('已复制 ' + chatState.selected.size + ' 条消息');
+    }
+
+    function copyAllChat() {
+      const parts = chatState.data.map(session => {
+        const lines = session.messages.map(m => {
+          const role = m.role === 'user' ? '用户' : '助手';
+          return '[' + m.created_at + '] ' + role + ': ' + m.content;
+        });
+        return '=== 会话 ' + session.session_id + ' ===\n' + lines.join('\n');
+      });
+      copyChatText(parts.join('\n\n'));
+      showChatToast('已复制全部对话');
+    }
+
+    function copyChatText(text) {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).catch(() => fallbackCopyChat(text));
+      } else {
+        fallbackCopyChat(text);
+      }
+    }
+
+    function fallbackCopyChat(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch(e) {}
+      document.body.removeChild(ta);
+    }
+
+    function showChatToast(msg) {
+      const t = document.getElementById('chat-toast');
+      if (!t) return;
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove('show'), 1800);
+    }
+
+    // ===== 主渲染（原有 11 张表 + 新增对话记录） =====
     function render(data) {
       let html = '';
+
+      // 新增：对话记录区块放在最前面
+      html += renderChatHistory(data.chat_history);
+
+      // 原有：11 张表（内容未动）
       const tables = [
         { name: 'persons', title: '👤 人物', cols: ['id','name','nickname','gender','birthday','notes','user_id'] },
         { name: 'person_attributes', title: '🏷️ 人物属性', cols: ['id','person_id','attr_name','attr_value','notes','user_id'] },
@@ -109,9 +602,10 @@
       tables.forEach(t => {
         html += renderTable(t.title, data[t.name], t.cols, t.name);
       });
+
       document.getElementById('content').innerHTML = html;
 
-      // 绑定保存按钮
+      // 原有：保存按钮绑定（一字未动）
       document.querySelectorAll('.save-btn').forEach(btn => {
         btn.addEventListener('click', async () => {
           const id = btn.dataset.id;
@@ -141,7 +635,7 @@
         });
       });
 
-      // 绑定删除按钮
+      // 原有：删除按钮绑定（一字未动）
       document.querySelectorAll('.delete-btn').forEach(btn => {
         btn.addEventListener('click', async () => {
           if (!confirm('确定要删除这条记录吗？此操作不可恢复。')) return;
@@ -159,13 +653,17 @@
             const result = await res.json();
             if (result.success) {
               alert('删除成功');
-              loadData(); // 刷新表格
+              loadData();
             } else {
               alert('删除失败：' + (result.error || '未知错误'));
             }
           } catch(e) { alert('网络错误'); }
         });
       });
+
+      // 新增：对话记录首次渲染 + 工具栏绑定
+      renderChatSessionsHtml();
+      bindChatToolbarEvents();
     }
 
     loadData();
