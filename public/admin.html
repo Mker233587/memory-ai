@@ -15,7 +15,7 @@
     th { color: #94a3b8; }
     td { position: relative; }
     td[contenteditable="true"]:hover { background: #334155; }
-    .empty { color: #64748b; font-style: italic; }
+    .empty { color: #64748b; font-style: italic; padding: 8px 0; }
     button { background: #2563eb; color: #fff; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; margin-bottom: 10px; }
     button.danger { background: #ef4444; }
     button.save-btn { background: #059669; margin-left: 8px; }
@@ -24,171 +24,99 @@
     button.secondary { background: #475569; }
     button.secondary:hover { background: #64748b; }
     button.small.danger { background: #dc2626; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
     .action-bar { display: flex; gap: 10px; align-items: center; margin-bottom: 20px; flex-wrap: wrap; }
 
-    /* 新增：项目与代码 */
-    .project-toolbar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
-    .project-toolbar select {
-      padding: 8px 12px; background: #0f172a; border: 1px solid #334155;
-      border-radius: 8px; color: #f8fafc; font-size: 0.85rem;
-    }
+    /* 项目树 */
+    .project-card { background: #0f172a; border-radius: 10px; margin-bottom: 12px; border: 1px solid #334155; overflow: hidden; }
+    .project-header { padding: 12px 16px; display: flex; align-items: center; gap: 10px; cursor: pointer; flex-wrap: wrap; }
+    .project-header:hover { background: #1e293b; }
+    .collapse-icon { display: inline-block; width: 14px; text-align: center; color: #94a3b8; font-size: 0.8rem; }
+    .project-content { border-top: 1px solid #334155; padding: 8px 0; background: #0a1020; }
+    .file-item { margin: 4px 12px; border-radius: 6px; overflow: hidden; }
+    .file-header { padding: 8px 12px; display: flex; align-items: center; gap: 8px; cursor: pointer; flex-wrap: wrap; }
+    .file-header:hover { background: #1e293b; }
+    .file-content { background: #050a15; margin: 0 8px 8px 8px; padding: 6px 12px; border-radius: 6px; }
+    .func-item { display: flex; align-items: center; gap: 8px; padding: 4px 8px; font-size: 0.85rem; border-bottom: 1px solid #1e293b; flex-wrap: wrap; }
+    .func-item:last-child { border-bottom: none; }
+    .func-item .func-actions { margin-left: auto; }
+    .project-actions { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; }
+    .project-actions button { margin: 0; }
+
     .tag { display: inline-block; padding: 1px 6px; background: #334155; border-radius: 4px; font-size: 0.75rem; color: #cbd5e1; }
     .badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 0.7rem; font-weight: 600; }
     .badge.active { background: #065f46; color: #a7f3d0; }
     .badge.inactive { background: #7f1d1d; color: #fecaca; }
+    .badge.pending { background: #92400e; color: #fde68a; }
     .sha { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem; color: #94a3b8; }
     .file-cell { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.82rem; color: #60a5fa; word-break: break-all; }
-    .brief-cell { color: #cbd5e1; }
+    .brief-cell { color: #cbd5e1; flex: 1; min-width: 120px; }
     .brief-cell.empty { color: #64748b; font-style: italic; }
+    .muted { color: #94a3b8; font-size: 0.78rem; }
 
     /* 模态框 */
-    .modal-overlay {
-      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-      background: rgba(0, 0, 0, 0.6);
-      display: none; align-items: center; justify-content: center;
-      z-index: 2000;
-    }
+    .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.6); display: none; align-items: center; justify-content: center; z-index: 2000; }
     .modal-overlay.show { display: flex; }
-    .modal {
-      background: #1e293b; border-radius: 12px; padding: 24px;
-      width: 90%; max-width: 620px; max-height: 90vh; overflow-y: auto;
-      border: 1px solid #334155;
-    }
+    .modal { background: #1e293b; border-radius: 12px; padding: 24px; width: 90%; max-width: 620px; max-height: 90vh; overflow-y: auto; border: 1px solid #334155; }
     .modal h3 { margin-bottom: 16px; font-size: 1.1rem; }
-    .modal label {
-      display: block; margin-bottom: 12px;
-      font-size: 0.85rem; color: #94a3b8;
-    }
-    .modal input, .modal textarea, .modal select {
-      display: block; width: 100%; margin-top: 4px;
-      padding: 8px 12px; background: #0f172a;
-      border: 1px solid #334155; border-radius: 8px;
-      color: #f8fafc; font-size: 0.9rem; font-family: inherit;
-    }
-    .modal input:focus, .modal textarea:focus, .modal select:focus {
-      outline: none; border-color: #3b82f6;
-    }
+    .modal label { display: block; margin-bottom: 12px; font-size: 0.85rem; color: #94a3b8; }
+    .modal input, .modal textarea, .modal select { display: block; width: 100%; margin-top: 4px; padding: 8px 12px; background: #0f172a; border: 1px solid #334155; border-radius: 8px; color: #f8fafc; font-size: 0.9rem; font-family: inherit; }
+    .modal input:focus, .modal textarea:focus, .modal select:focus { outline: none; border-color: #3b82f6; }
     .modal textarea { min-height: 60px; resize: vertical; }
-    .modal-actions {
-      display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px;
-    }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
     .modal-actions button { margin: 0; }
     .modal-actions .primary { background: #059669; }
-    .modal-actions .primary:hover { background: #047857; }
-    .modal-actions .secondary { background: #475569; }
 
-    /* 对话记录样式（保留） */
+    /* Bug 区块 */
+    .bug-row { padding: 8px 0; border-bottom: 1px solid #334155; display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+    .bug-row:last-child { border-bottom: none; }
+    .bug-row .bug-id { color: #94a3b8; font-size: 0.8rem; font-family: ui-monospace, monospace; }
+    .bug-row .bug-issue { flex: 1; min-width: 200px; }
+    .bug-row .bug-actions { margin-left: auto; display: flex; gap: 4px; }
+
+    /* 对话记录 */
     .chat-toolbar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
-    .chat-toolbar input[type="text"] {
-      flex: 1; min-width: 180px; padding: 8px 12px;
-      background: #0f172a; border: 1px solid #334155; border-radius: 8px;
-      color: #f8fafc; font-size: 0.85rem; outline: none;
-    }
+    .chat-toolbar input[type="text"] { flex: 1; min-width: 180px; padding: 8px 12px; background: #0f172a; border: 1px solid #334155; border-radius: 8px; color: #f8fafc; font-size: 0.85rem; outline: none; }
     .chat-toolbar input[type="text"]:focus { border-color: #3b82f6; }
-    .chat-toolbar button {
-      margin-bottom: 0; padding: 8px 12px; font-size: 0.85rem;
-      background: #334155;
-    }
+    .chat-toolbar button { margin-bottom: 0; padding: 8px 12px; font-size: 0.85rem; background: #334155; }
     .chat-toolbar button:hover:not(:disabled) { background: #475569; }
     .chat-toolbar button:disabled { opacity: 0.4; cursor: not-allowed; }
     .chat-toolbar button.primary { background: #2563eb; }
-    .chat-toolbar button.primary:hover:not(:disabled) { background: #3b82f6; }
     .chat-toolbar button.danger { background: #7f1d1d; }
-    .chat-toolbar button.danger:hover:not(:disabled) { background: #991b1b; }
-
-    .chat-session {
-      background: #0f172a; border-radius: 10px; margin-bottom: 12px;
-      overflow: hidden; border: 1px solid transparent;
-    }
+    .chat-session { background: #0f172a; border-radius: 10px; margin-bottom: 12px; overflow: hidden; border: 1px solid transparent; }
     .chat-session.has-selected { border-color: #3b82f6; }
-    .chat-session-header {
-      padding: 10px 14px; display: flex; align-items: center;
-      gap: 10px; cursor: pointer; border-bottom: 1px solid #334155;
-    }
+    .chat-session-header { padding: 10px 14px; display: flex; align-items: center; gap: 10px; cursor: pointer; border-bottom: 1px solid #334155; }
     .chat-session-header:hover { background: #1e293b; }
     .chat-session.collapsed .chat-session-header { border-bottom: none; }
-    .chat-session-check {
-      width: 16px; height: 16px; accent-color: #3b82f6;
-      cursor: pointer; flex-shrink: 0;
-    }
-    .chat-msg-check {
-      width: 14px; height: 14px; accent-color: #3b82f6;
-      cursor: pointer; flex-shrink: 0; margin-top: 6px;
-    }
-    .chat-session-title {
-      flex: 1; display: flex; flex-wrap: wrap;
-      gap: 10px; align-items: center; min-width: 0;
-    }
-    .chat-session-id {
-      font-family: ui-monospace, "SF Mono", Menlo, monospace;
-      font-size: 0.8rem; color: #60a5fa; background: #1e293b;
-      padding: 2px 6px; border-radius: 4px;
-    }
-    .chat-session-meta {
-      color: #94a3b8; font-size: 0.8rem;
-      display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
-    }
+    .chat-session-check { width: 16px; height: 16px; accent-color: #3b82f6; cursor: pointer; flex-shrink: 0; }
+    .chat-msg-check { width: 14px; height: 14px; accent-color: #3b82f6; cursor: pointer; flex-shrink: 0; margin-top: 6px; }
+    .chat-session-title { flex: 1; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; min-width: 0; }
+    .chat-session-id { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.8rem; color: #60a5fa; background: #1e293b; padding: 2px 6px; border-radius: 4px; }
+    .chat-session-meta { color: #94a3b8; font-size: 0.8rem; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     .chat-session-meta .count { color: #f59e0b; }
     .chat-session-meta .sel-count { color: #60a5fa; font-weight: 600; }
     .chat-session-actions { display: flex; gap: 6px; flex-shrink: 0; }
-    .chat-session-actions button {
-      margin-bottom: 0; padding: 3px 8px; font-size: 0.75rem;
-      background: transparent; color: #94a3b8;
-      border: 1px solid #334155; border-radius: 6px;
-    }
-    .chat-session-actions button:hover {
-      color: #f8fafc; border-color: #475569; background: transparent;
-    }
-    .chat-session-body {
-      padding: 10px 14px; display: flex; flex-direction: column; gap: 8px;
-    }
+    .chat-session-actions button { margin-bottom: 0; padding: 3px 8px; font-size: 0.75rem; background: transparent; color: #94a3b8; border: 1px solid #334155; border-radius: 6px; }
+    .chat-session-actions button:hover { color: #f8fafc; border-color: #475569; background: transparent; }
+    .chat-session-body { padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
     .chat-session.collapsed .chat-session-body { display: none; }
-
-    .chat-message {
-      display: flex; gap: 8px; align-items: flex-start;
-      padding: 4px; border-radius: 6px;
-    }
+    .chat-message { display: flex; gap: 8px; align-items: flex-start; padding: 4px; border-radius: 6px; }
     .chat-message:hover { background: rgba(255, 255, 255, 0.02); }
     .chat-message.selected { background: rgba(59, 130, 246, 0.12); }
-    .chat-message .avatar {
-      flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 0.75rem; font-weight: 600;
-    }
+    .chat-message .avatar { flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 600; }
     .chat-message.user .avatar { background: #2563eb; color: #fff; }
     .chat-message.assistant .avatar { background: #334155; color: #94a3b8; }
     .chat-message .content-wrap { flex: 1; min-width: 0; }
-    .chat-message .meta {
-      display: flex; gap: 6px; align-items: center;
-      font-size: 0.7rem; color: #94a3b8; margin-bottom: 3px;
-    }
+    .chat-message .meta { display: flex; gap: 6px; align-items: center; font-size: 0.7rem; color: #94a3b8; margin-bottom: 3px; }
     .chat-message .role-label { font-weight: 600; }
     .chat-message.user .role-label { color: #93c5fd; }
     .chat-message.assistant .role-label { color: #cbd5e1; }
-    .chat-message .content {
-      background: #1e293b; padding: 8px 12px; border-radius: 8px;
-      line-height: 1.5; font-size: 0.85rem;
-      white-space: pre-wrap; word-break: break-word;
-    }
+    .chat-message .content { background: #1e293b; padding: 8px 12px; border-radius: 8px; line-height: 1.5; font-size: 0.85rem; white-space: pre-wrap; word-break: break-word; }
     .chat-message.user .content { background: #1e3a8a; }
     .chat-message.selected .content { box-shadow: 0 0 0 2px #3b82f6; }
-    .chat-message .copy-btn {
-      margin-left: auto; padding: 1px 6px; font-size: 0.65rem;
-      background: transparent; border: 1px solid #334155; color: #94a3b8;
-      border-radius: 4px; opacity: 0; transition: opacity 0.15s;
-    }
+    .chat-message .copy-btn { margin-left: auto; padding: 1px 6px; font-size: 0.65rem; background: transparent; border: 1px solid #334155; color: #94a3b8; border-radius: 4px; opacity: 0; transition: opacity 0.15s; }
     .chat-message:hover .copy-btn { opacity: 1; }
-    .chat-message .copy-btn:hover {
-      color: #f8fafc; border-color: #60a5fa; background: transparent;
-    }
-
-    .chat-toast {
-      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
-      background: #059669; color: #fff; padding: 10px 20px;
-      border-radius: 8px; font-size: 0.85rem;
-      opacity: 0; transition: opacity 0.2s;
-      pointer-events: none; z-index: 1000;
-    }
+    .chat-toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #059669; color: #fff; padding: 10px 20px; border-radius: 8px; font-size: 0.85rem; opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 1000; }
     .chat-toast.show { opacity: 1; }
   </style>
 </head>
@@ -210,24 +138,28 @@
     const token = localStorage.getItem('token');
     if (!token) location.href = 'login.html';
 
-    // ===== 全局状态 =====
-    const chatState = {
-      filter: '',
-      selected: new Set(),
-      collapsed: new Set(),
-      data: []
-    };
+    const chatState = { filter: '', selected: new Set(), collapsed: new Set(), data: [] };
     let currentData = null;
+
+    // 折叠状态存 localStorage
+    const collapseState = JSON.parse(localStorage.getItem('admin_collapse') || '{}');
+    function isCollapsed(type, key) {
+      const k = type + ':' + key;
+      return collapseState[k] !== 'expanded';   // 默认折叠
+    }
+    function toggleCollapse(type, key) {
+      const k = type + ':' + key;
+      collapseState[k] = collapseState[k] === 'expanded' ? 'collapsed' : 'expanded';
+      localStorage.setItem('admin_collapse', JSON.stringify(collapseState));
+      render(currentData);
+    }
 
     function logout() { localStorage.clear(); location.href = 'login.html'; }
 
     async function clearAllData() {
       if (!confirm('确定要清空你的所有记忆数据吗？此操作不可恢复！')) return;
       try {
-        const res = await fetch(API_BASE + '/api/admin/clear', {
-          method: 'POST',
-          headers: { 'Authorization': 'Bearer ' + token }
-        });
+        const res = await fetch(API_BASE + '/api/admin/clear', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } });
         const data = await res.json();
         if (data.success) { alert('已清空'); loadData(); }
         else alert('清空失败：' + (data.error || '未知错误'));
@@ -236,9 +168,7 @@
 
     async function loadData() {
       try {
-        const res = await fetch(API_BASE + '/api/admin', {
-          headers: { 'Authorization': 'Bearer ' + token }
-        });
+        const res = await fetch(API_BASE + '/api/admin', { headers: { 'Authorization': 'Bearer ' + token } });
         const data = await res.json();
         render(data);
       } catch(e) {
@@ -247,16 +177,11 @@
     }
 
     function escapeHtml(s) {
-      return String(s ?? '').replace(/[&<>"']/g, c => (
-        {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]
-      ));
+      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
 
-    // ===== 原有：通用表格渲染 =====
     function renderTable(title, rows, columns, tableName) {
-      if (!rows || rows.length === 0) {
-        return `<div class="section"><h2>${title} (0)</h2><div class="empty">暂无数据</div></div>`;
-      }
+      if (!rows || rows.length === 0) return `<div class="section"><h2>${title} (0)</h2><div class="empty">暂无数据</div></div>`;
       let html = `<div class="section"><h2>${title} (${rows.length})</h2><table><thead><tr>`;
       columns.forEach(col => html += `<th>${col}</th>`);
       html += `<th>操作</th></tr></thead><tbody>`;
@@ -264,7 +189,7 @@
         html += '<tr>';
         columns.forEach(col => {
           const editable = (col !== 'id' && col !== 'user_id') ? 'contenteditable="true"' : '';
-          html += `<td ${editable} data-col="${col}" data-id="${row.id}">${row[col] ?? ''}</td>`;
+          html += `<td ${editable} data-col="${col}" data-id="${row.id}">${escapeHtml(row[col] ?? '')}</td>`;
         });
         html += `<td>
           <button class="save-btn" data-id="${row.id}" data-table="${tableName}">保存</button>
@@ -276,133 +201,116 @@
       return html;
     }
 
-    // ===== 新增：项目与代码区块渲染 =====
-    function renderProjects(projects, codeIndex, bugLogs) {
+    // ===== 项目 → 文件 → 函数 三层折叠 =====
+    function renderProjectsTree(projects, codeIndex) {
       const projectsArr = projects || [];
-      const codeArr = codeIndex || [];
-      const bugsArr = bugLogs || [];
-
-      const projMap = {};
-      projectsArr.forEach(p => { projMap[p.id] = p; });
-
-      // 项目表格
-      let projHtml = '';
+      const ciArr = codeIndex || [];
       if (projectsArr.length === 0) {
-        projHtml = '<div class="empty">暂无项目，点击右上角「+ 新增项目」</div>';
-      } else {
-        projHtml = '<table><thead><tr><th>ID</th><th>项目名</th><th>别名</th><th>GitHub 仓库</th><th>分支</th><th>上次同步</th><th>操作</th></tr></thead><tbody>';
-        projectsArr.forEach(p => {
-          projHtml += `<tr>
-            <td>${p.id}</td>
-            <td>${escapeHtml(p.name)}</td>
-            <td>${escapeHtml(p.aliases || '—')}</td>
-            <td>${p.repo_full_name ? `<span class="file-cell">${escapeHtml(p.repo_full_name)}</span>` : '<span style="color:#ef4444">未配置</span>'}</td>
-            <td>${escapeHtml(p.repo_branch || 'main')}</td>
-            <td class="sha">${escapeHtml(p.last_synced_at || '—')}</td>
-            <td>
-              <button class="small" data-action="sync-project" data-project-id="${p.id}">🔄 同步索引</button>
+        return '<div class="empty">暂无项目，点击右上角「+ 新增项目」</div>';
+      }
+
+      const ciByProject = {};
+      ciArr.forEach(ci => {
+        if (!ciByProject[ci.project_id]) ciByProject[ci.project_id] = [];
+        ciByProject[ci.project_id].push(ci);
+      });
+
+      let html = '';
+      projectsArr.forEach(p => {
+        const cis = ciByProject[p.id] || [];
+        const byFile = {};
+        cis.forEach(ci => {
+          if (!byFile[ci.file_path]) byFile[ci.file_path] = { file: null, funcs: [] };
+          if (ci.function_name === null) byFile[ci.file_path].file = ci;
+          else byFile[ci.file_path].funcs.push(ci);
+        });
+        const fileCount = Object.keys(byFile).length;
+        const pCollapsed = isCollapsed('project', p.id);
+
+        html += `<div class="project-card" data-project-id="${p.id}">
+          <div class="project-header" onclick="toggleCollapse('project', ${p.id})">
+            <span class="collapse-icon">${pCollapsed ? '▸' : '▾'}</span>
+            <strong>📁 ${escapeHtml(p.name)}</strong>
+            ${p.aliases ? `<span class="tag">${escapeHtml(p.aliases)}</span>` : ''}
+            <span class="file-cell">${escapeHtml(p.repo_full_name || '未配置仓库')}</span>
+            <span class="muted">${fileCount} 文件 · ${cis.length} 索引${p.last_synced_at ? ' · 上次同步 ' + escapeHtml((p.last_synced_at||'').slice(0,16)) : ''}</span>
+            <span class="project-actions" onclick="event.stopPropagation()">
+              <button class="small" data-action="sync-project" data-project-id="${p.id}">🔄 同步</button>
+              <button class="small secondary" data-action="summarize-files" data-project-id="${p.id}">✨ 文件摘要</button>
               <button class="small secondary" data-action="edit-project" data-project-id="${p.id}">编辑</button>
               <button class="small danger" data-action="delete-project" data-project-id="${p.id}">删除</button>
-            </td>
-          </tr>`;
-        });
-        projHtml += '</tbody></table>';
-      }
-
-      // 代码索引表格
-      let ciHtml = '';
-      if (codeArr.length === 0) {
-        ciHtml = '<div class="empty">暂无代码索引，点击项目「同步索引」</div>';
-      } else {
-        ciHtml = '<table><thead><tr><th>项目</th><th>文件</th><th>函数</th><th>摘要</th><th>SHA</th><th>操作</th></tr></thead><tbody>';
-        codeArr.forEach(ci => {
-          const proj = projMap[ci.project_id];
-          const projName = proj ? proj.name : `#${ci.project_id}`;
-          const shaShort = ci.file_sha ? ci.file_sha.slice(0, 7) : '—';
-          ciHtml += `<tr data-ci-project="${ci.project_id}">
-            <td>${escapeHtml(projName)}</td>
-            <td class="file-cell">${escapeHtml(ci.file_path)}</td>
-            <td>${ci.function_name ? `<span class="tag">${escapeHtml(ci.function_name)}</span>` : '<span style="color:#64748b">(文件)</span>'}</td>
-            <td class="brief-cell${ci.brief ? '' : ' empty'}">${ci.brief ? escapeHtml(ci.brief) : '—'}</td>
-            <td class="sha">${shaShort}</td>
-            <td>
-              <button class="small" data-action="summarize-ci" data-ci-id="${ci.id}">✨ 摘要</button>
-              <button class="small danger" data-action="delete-ci" data-ci-id="${ci.id}">删除</button>
-            </td>
-          </tr>`;
-        });
-        ciHtml += '</tbody></table>';
-      }
-
-      // Bug 记录表格
-      let bugHtml = '';
-      if (bugsArr.length === 0) {
-        bugHtml = '<div class="empty">暂无 Bug/修改记录</div>';
-      } else {
-        bugHtml = '<table><thead><tr><th>项目</th><th>文件/函数</th><th>问题</th><th>方案</th><th>结果</th><th>时间</th><th>操作</th></tr></thead><tbody>';
-        bugsArr.forEach(b => {
-          const proj = projMap[b.project_id];
-          const projName = proj ? proj.name : (b.project_id ? `#${b.project_id}` : '—');
-          const badgeClass = b.result === '成功' ? 'active' : 'inactive';
-          bugHtml += `<tr>
-            <td>${escapeHtml(projName)}</td>
-            <td>${b.file_path ? `<span class="file-cell">${escapeHtml(b.file_path)}</span>` : '—'}${b.function_name ? ` <span class="tag">${escapeHtml(b.function_name)}</span>` : ''}</td>
-            <td>${escapeHtml(b.issue)}</td>
-            <td>${escapeHtml(b.solution || '—')}</td>
-            <td><span class="badge ${badgeClass}">${escapeHtml(b.result || '待验证')}</span></td>
-            <td class="sha">${escapeHtml((b.created_at || '').slice(0, 16))}</td>
-            <td>
-              <button class="small secondary" data-action="edit-bug" data-bug-id="${b.id}">编辑</button>
-              <button class="small danger" data-action="delete-bug" data-bug-id="${b.id}">删除</button>
-            </td>
-          </tr>`;
-        });
-        bugHtml += '</tbody></table>';
-      }
-
-      return `
-        <div class="section">
-          <h2>📁 项目 (${projectsArr.length}) <button class="small" data-action="new-project">+ 新增项目</button></h2>
-          ${projHtml}
-        </div>
-        <div class="section">
-          <h2>💻 代码索引 (${codeArr.length})</h2>
-          <div class="project-toolbar">
-            <select id="ci-filter-project">
-              <option value="">全部项目</option>
-              ${projectsArr.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('')}
-            </select>
-            <button class="small" data-action="batch-summarize">✨ 批量生成摘要（当前筛选）</button>
+            </span>
           </div>
-          <div id="ci-table-container">${ciHtml}</div>
-        </div>
-        <div class="section">
-          <h2>🐛 Bug / 修改记录 (${bugsArr.length}) <button class="small" data-action="new-bug">+ 新增记录</button></h2>
-          ${bugHtml}
-        </div>
-      `;
+          ${pCollapsed ? '' : `<div class="project-content">${Object.entries(byFile).map(([filePath, group]) => {
+            const fileCI = group.file;
+            const funcs = group.funcs;
+            const fileKey = p.id + '::' + filePath;
+            const fCollapsed = isCollapsed('file', fileKey);
+            return `<div class="file-item">
+              <div class="file-header" onclick="toggleCollapse('file', '${escapeHtml(fileKey)}')">
+                <span class="collapse-icon">${fCollapsed ? '▸' : '▾'}</span>
+                <span class="file-cell">📄 ${escapeHtml(filePath)}</span>
+                <span class="muted">${funcs.length} 函数</span>
+                <span class="brief-cell${fileCI && fileCI.brief ? '' : ' empty'}">${fileCI && fileCI.brief ? escapeHtml(fileCI.brief) : '(无摘要)'}</span>
+                <span class="project-actions" onclick="event.stopPropagation()">
+                  ${fileCI ? `<button class="small" data-action="summarize-ci" data-ci-id="${fileCI.id}">✨ 摘要</button>` : ''}
+                </span>
+              </div>
+              ${fCollapsed ? '' : `<div class="file-content">${funcs.map(f => `
+                <div class="func-item">
+                  <span class="tag">${escapeHtml(f.function_name)}</span>
+                  <span class="brief-cell${f.brief ? '' : ' empty'}">${f.brief ? escapeHtml(f.brief) : '(无摘要)'}</span>
+                  <span class="func-actions">
+                    <button class="small" data-action="summarize-ci" data-ci-id="${f.id}">✨ 摘要</button>
+                    <button class="small danger" data-action="delete-ci" data-ci-id="${f.id}">删除</button>
+                  </span>
+                </div>`).join('')}</div>`}
+            </div>`;
+          }).join('')}</div>`}
+        </div>`;
+      });
+      return html;
     }
 
-    // ===== 模态框控制 =====
+    // ===== Bug 列表 =====
+    function renderBugLogs(bugLogs, projects) {
+      const bugs = bugLogs || [];
+      const projMap = {};
+      (projects || []).forEach(p => projMap[p.id] = p);
+      if (bugs.length === 0) return '<div class="empty">暂无 Bug / 修改记录</div>';
+
+      return bugs.map(b => {
+        const proj = projMap[b.project_id];
+        const projName = proj ? proj.name : (b.project_id ? '#' + b.project_id : '未关联');
+        const badgeClass = b.result === '成功' ? 'active' : b.result === '失败' ? 'inactive' : 'pending';
+        const relatedInfo = b.related_bug_id ? ` · 关联 #${b.related_bug_id}` : '';
+        return `<div class="bug-row">
+          <span class="bug-id">#${b.id}</span>
+          <span class="tag">${escapeHtml(projName)}</span>
+          ${b.file_path ? `<span class="file-cell">${escapeHtml(b.file_path)}${b.function_name ? ':' + escapeHtml(b.function_name) : ''}</span>` : ''}
+          <span class="bug-issue">${escapeHtml(b.issue)}${relatedInfo}</span>
+          <span class="badge ${badgeClass}">${escapeHtml(b.result || '待验证')}</span>
+          <span class="bug-actions">
+            <button class="small secondary" data-action="edit-bug" data-bug-id="${b.id}">编辑</button>
+            <button class="small danger" data-action="delete-bug" data-bug-id="${b.id}">删除</button>
+          </span>
+        </div>`;
+      }).join('');
+    }
+
+    // ===== 模态框 =====
     function openModal(html) {
-      const overlay = document.getElementById('modal-overlay');
       document.getElementById('modal-content').innerHTML = html;
-      overlay.classList.add('show');
+      document.getElementById('modal-overlay').classList.add('show');
     }
-
     function closeModal() {
       document.getElementById('modal-overlay').classList.remove('show');
       document.getElementById('modal-content').innerHTML = '';
     }
 
-    // ===== 项目 CRUD =====
     function openProjectModal(project = null) {
-      const p = project || {
-        name: '', aliases: '', repo_full_name: '', repo_branch: 'main',
-        root_path: '', description: '', tech_stack: '', status: '进行中', notes: ''
-      };
-      const html = `
-        <h3>${project ? '编辑项目' : '新增项目'}</h3>
+      const p = project || { name: '', aliases: '', repo_full_name: '', repo_branch: 'main', root_path: '', description: '', tech_stack: '', status: '进行中', notes: '' };
+      const html = `<h3>${project ? '编辑项目' : '新增项目'}</h3>
         <form id="project-form">
           <input type="hidden" name="id" value="${project ? project.id : ''}">
           <label>项目名 *<input name="name" required value="${escapeHtml(p.name)}"></label>
@@ -412,18 +320,10 @@
           <label>子目录（可选）<input name="root_path" placeholder="留空表示整个仓库" value="${escapeHtml(p.root_path || '')}"></label>
           <label>描述<input name="description" value="${escapeHtml(p.description || '')}"></label>
           <label>技术栈<input name="tech_stack" value="${escapeHtml(p.tech_stack || '')}"></label>
-          <label>状态
-            <select name="status">
-              ${['进行中','维护中','已归档'].map(s => `<option value="${s}"${p.status === s ? ' selected' : ''}>${s}</option>`).join('')}
-            </select>
-          </label>
+          <label>状态<select name="status">${['进行中','维护中','已归档'].map(s => `<option value="${s}"${p.status === s ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
           <label>备注<textarea name="notes">${escapeHtml(p.notes || '')}</textarea></label>
-          <div class="modal-actions">
-            <button type="button" class="secondary" onclick="closeModal()">取消</button>
-            <button type="submit" class="primary">保存</button>
-          </div>
-        </form>
-      `;
+          <div class="modal-actions"><button type="button" class="secondary" onclick="closeModal()">取消</button><button type="submit" class="primary">保存</button></div>
+        </form>`;
       openModal(html);
       document.getElementById('project-form').onsubmit = async (e) => {
         e.preventDefault();
@@ -432,161 +332,31 @@
         for (const [k, v] of fd.entries()) body[k] = v;
         if (!body.id) delete body.id; else body.id = +body.id;
         try {
-          const res = await fetch(API_BASE + '/api/projects/save', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-            body: JSON.stringify(body)
-          });
+          const res = await fetch(API_BASE + '/api/projects/save', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify(body) });
           const data = await res.json();
-          if (data.success) { closeModal(); loadData(); }
-          else alert('保存失败：' + (data.error || '未知错误'));
+          if (data.success) { closeModal(); loadData(); } else alert('保存失败：' + (data.error || '未知错误'));
         } catch(e) { alert('网络错误'); }
       };
     }
 
-    async function deleteProject(id) {
-      if (!confirm('确定删除这个项目？关联的代码索引和 Bug 记录也会一起删掉。')) return;
-      try {
-        const res = await fetch(API_BASE + '/api/projects/delete', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-          body: JSON.stringify({ id })
-        });
-        const data = await res.json();
-        if (data.success) loadData();
-        else alert('删除失败：' + (data.error || '未知错误'));
-      } catch(e) { alert('网络错误'); }
-    }
-
-    async function syncProject(id, btn) {
-      btn.disabled = true;
-      const orig = btn.textContent;
-      btn.textContent = '同步中...';
-      try {
-        const res = await fetch(API_BASE + '/api/projects/sync', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-          body: JSON.stringify({ project_id: id })
-        });
-        const data = await res.json();
-        if (data.success) {
-          let msg = `同步完成：新增 ${data.added}，更新 ${data.updated}，跳过 ${data.skipped}`;
-          if (data.truncated) msg += `\n⚠️ 文件超过上限，只同步了前 ${data.synced}/${data.total_code_files} 个`;
-          if (data.errors && data.errors.length > 0) msg += `\n错误 ${data.errors.length} 个：\n` + data.errors.slice(0, 3).join('\n');
-          alert(msg);
-          loadData();
-        } else {
-          alert('同步失败：' + (data.error || '未知错误'));
-          btn.disabled = false;
-          btn.textContent = orig;
-        }
-      } catch(e) {
-        alert('网络错误');
-        btn.disabled = false;
-        btn.textContent = orig;
-      }
-    }
-
-    // ===== 代码索引摘要 =====
-    async function summarizeOne(id, btn) {
-      btn.disabled = true;
-      const orig = btn.textContent;
-      btn.textContent = '生成中...';
-      try {
-        const res = await fetch(API_BASE + '/api/code-index/summarize', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-          body: JSON.stringify({ id })
-        });
-        const data = await res.json();
-        if (data.success) loadData();
-        else {
-          alert('生成失败：' + (data.error || '未知错误'));
-          btn.disabled = false;
-          btn.textContent = orig;
-        }
-      } catch(e) {
-        alert('网络错误');
-        btn.disabled = false;
-        btn.textContent = orig;
-      }
-    }
-
-    async function deleteCodeIndex(id) {
-      if (!confirm('确定删除这条代码索引？')) return;
-      try {
-        const res = await fetch(API_BASE + '/api/admin/delete', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-          body: JSON.stringify({ table: 'code_index', id })
-        });
-        const data = await res.json();
-        if (data.success) loadData();
-        else alert('删除失败：' + (data.error || '未知错误'));
-      } catch(e) { alert('网络错误'); }
-    }
-
-    async function batchSummarize(projectId) {
-      if (!confirm('批量生成摘要会调用 AI，可能消耗 token。确定继续？')) return;
-      let total = 0, failedTotal = 0, rounds = 0;
-      try {
-        while (rounds < 100) {
-          const res = await fetch(API_BASE + '/api/code-index/summarize-batch', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-            body: JSON.stringify({ project_id: projectId || null, limit: 5 })
-          });
-          const data = await res.json();
-          if (!data.success) {
-            alert('批量失败：' + (data.error || '未知错误'));
-            break;
-          }
-          total += data.processed;
-          failedTotal += data.failed;
-          if (data.remaining === 0 || data.processed === 0) break;
-          rounds++;
-        }
-        alert(`批量完成：处理 ${total} 条，失败 ${failedTotal} 条`);
-        loadData();
-      } catch(e) { alert('网络错误：' + e.message); }
-    }
-
-    // ===== Bug 记录 CRUD =====
     function openBugModal(bug = null) {
-      const b = bug || {
-        project_id: '', file_path: '', function_name: '',
-        issue: '', cause: '', solution: '', result: '待验证',
-        commit_ref: '', tags: ''
-      };
-      const projects = (currentData?.projects || []);
-      const html = `
-        <h3>${bug ? '编辑 Bug / 修改记录' : '新增 Bug / 修改记录'}</h3>
+      const b = bug || { project_id: '', file_path: '', function_name: '', issue: '', cause: '', solution: '', result: '待验证', commit_ref: '', tags: '', related_bug_id: '' };
+      const projects = currentData?.projects || [];
+      const html = `<h3>${bug ? '编辑 Bug / 修改记录' : '新增 Bug / 修改记录'}</h3>
         <form id="bug-form">
           <input type="hidden" name="id" value="${bug ? bug.id : ''}">
-          <label>项目
-            <select name="project_id">
-              <option value="">（不指定）</option>
-              ${projects.map(p => `<option value="${p.id}"${b.project_id == p.id ? ' selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}
-            </select>
-          </label>
+          <label>项目<select name="project_id"><option value="">（不指定）</option>${projects.map(p => `<option value="${p.id}"${b.project_id == p.id ? ' selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}</select></label>
           <label>文件路径<input name="file_path" placeholder="public/chat.html" value="${escapeHtml(b.file_path || '')}"></label>
           <label>函数名<input name="function_name" placeholder="logout" value="${escapeHtml(b.function_name || '')}"></label>
           <label>问题 *<textarea name="issue" required>${escapeHtml(b.issue || '')}</textarea></label>
           <label>原因分析<textarea name="cause">${escapeHtml(b.cause || '')}</textarea></label>
           <label>解决方案<textarea name="solution">${escapeHtml(b.solution || '')}</textarea></label>
-          <label>结果
-            <select name="result">
-              ${['待验证','成功','失败','临时绕过'].map(s => `<option value="${s}"${b.result === s ? ' selected' : ''}>${s}</option>`).join('')}
-            </select>
-          </label>
-          <label>Commit 参考<input name="commit_ref" placeholder="可选，如 abc1234" value="${escapeHtml(b.commit_ref || '')}"></label>
-          <label>标签<input name="tags" placeholder="可选，逗号分隔" value="${escapeHtml(b.tags || '')}"></label>
-          <div class="modal-actions">
-            <button type="button" class="secondary" onclick="closeModal()">取消</button>
-            <button type="submit" class="primary">保存</button>
-          </div>
-        </form>
-      `;
+          <label>结果<select name="result">${['待验证','成功','失败','临时绕过'].map(s => `<option value="${s}"${b.result === s ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
+          <label>关联 Bug ID（复发时填旧的 id）<input name="related_bug_id" placeholder="可选" value="${b.related_bug_id || ''}"></label>
+          <label>Commit 参考<input name="commit_ref" value="${escapeHtml(b.commit_ref || '')}"></label>
+          <label>标签<input name="tags" value="${escapeHtml(b.tags || '')}"></label>
+          <div class="modal-actions"><button type="button" class="secondary" onclick="closeModal()">取消</button><button type="submit" class="primary">保存</button></div>
+        </form>`;
       openModal(html);
       document.getElementById('bug-form').onsubmit = async (e) => {
         e.preventDefault();
@@ -595,99 +365,121 @@
         for (const [k, v] of fd.entries()) body[k] = v;
         if (!body.id) delete body.id; else body.id = +body.id;
         if (body.project_id) body.project_id = +body.project_id; else body.project_id = null;
+        if (body.related_bug_id) body.related_bug_id = +body.related_bug_id; else body.related_bug_id = null;
         try {
-          const res = await fetch(API_BASE + '/api/bug-logs/save', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-            body: JSON.stringify(body)
-          });
+          const res = await fetch(API_BASE + '/api/bug-logs/save', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify(body) });
           const data = await res.json();
-          if (data.success) { closeModal(); loadData(); }
-          else alert('保存失败：' + (data.error || '未知错误'));
+          if (data.success) { closeModal(); loadData(); } else alert('保存失败：' + (data.error || '未知错误'));
         } catch(e) { alert('网络错误'); }
       };
+    }
+
+    // ===== 操作函数 =====
+    async function deleteProject(id) {
+      if (!confirm('确定删除这个项目？关联的代码索引和 Bug 记录也会一起删掉。')) return;
+      try {
+        const res = await fetch(API_BASE + '/api/projects/delete', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ id }) });
+        const data = await res.json();
+        if (data.success) loadData(); else alert('删除失败：' + (data.error || '未知错误'));
+      } catch(e) { alert('网络错误'); }
+    }
+
+    async function syncProject(id, btn) {
+      btn.disabled = true; const orig = btn.textContent; btn.textContent = '同步中...';
+      try {
+        const res = await fetch(API_BASE + '/api/projects/sync', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ project_id: id }) });
+        const data = await res.json();
+        if (data.success) {
+          let msg = `同步完成：新增 ${data.added}，更新 ${data.updated}，跳过 ${data.skipped}`;
+          if (data.truncated) msg += `\n⚠️ 文件超上限，只同步了前 ${data.synced}/${data.total_code_files} 个`;
+          if (data.errors?.length) msg += `\n错误 ${data.errors.length} 个：\n` + data.errors.slice(0, 3).join('\n');
+          alert(msg); loadData();
+        } else { alert('同步失败：' + (data.error || '未知错误')); btn.disabled = false; btn.textContent = orig; }
+      } catch(e) { alert('网络错误'); btn.disabled = false; btn.textContent = orig; }
+    }
+
+    async function summarizeOne(id, btn) {
+      btn.disabled = true; const orig = btn.textContent; btn.textContent = '生成中...';
+      try {
+        const res = await fetch(API_BASE + '/api/code-index/summarize', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ id }) });
+        const data = await res.json();
+        if (data.success) loadData();
+        else { alert('生成失败：' + (data.error || '未知错误')); btn.disabled = false; btn.textContent = orig; }
+      } catch(e) { alert('网络错误'); btn.disabled = false; btn.textContent = orig; }
+    }
+
+    async function deleteCodeIndex(id) {
+      if (!confirm('确定删除这条代码索引？')) return;
+      try {
+        const res = await fetch(API_BASE + '/api/admin/delete', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ table: 'code_index', id }) });
+        const data = await res.json();
+        if (data.success) loadData(); else alert('删除失败：' + (data.error || '未知错误'));
+      } catch(e) { alert('网络错误'); }
     }
 
     async function deleteBug(id) {
       if (!confirm('确定删除这条 Bug 记录？')) return;
       try {
-        const res = await fetch(API_BASE + '/api/bug-logs/delete', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-          body: JSON.stringify({ id })
-        });
+        const res = await fetch(API_BASE + '/api/bug-logs/delete', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ id }) });
         const data = await res.json();
-        if (data.success) loadData();
-        else alert('删除失败：' + (data.error || '未知错误'));
+        if (data.success) loadData(); else alert('删除失败：' + (data.error || '未知错误'));
       } catch(e) { alert('网络错误'); }
     }
 
-    // ===== 事件委托（新按钮统一处理） =====
+    // 生成该项目的文件级摘要（只补 brief 为空的文件级）
+    async function summarizeProjectFiles(projectId) {
+      const cis = (currentData?.code_index || []).filter(
+        ci => ci.project_id === projectId && ci.function_name === null && (!ci.brief || ci.brief === '')
+      );
+      if (cis.length === 0) { alert('该项目下所有文件级索引都已有摘要'); return; }
+      if (!confirm(`将为 ${cis.length} 个文件级索引生成摘要（调 AI，会消耗少量 token），是否继续？`)) return;
+      let ok = 0, fail = 0;
+      for (const ci of cis) {
+        try {
+          const res = await fetch(API_BASE + '/api/code-index/summarize', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ id: ci.id }) });
+          const data = await res.json();
+          if (data.success) ok++; else fail++;
+        } catch(e) { fail++; }
+      }
+      alert(`文件级摘要生成完成：成功 ${ok}，失败 ${fail}`);
+      loadData();
+    }
+
+    // ===== 事件委托 =====
     document.addEventListener('click', async (e) => {
       const action = e.target.dataset?.action;
       if (!action) return;
-      if (action === 'new-project') {
-        openProjectModal();
-      } else if (action === 'edit-project') {
-        const id = +e.target.dataset.projectId;
-        const p = (currentData?.projects || []).find(x => x.id === id);
+      if (action === 'new-project') openProjectModal();
+      else if (action === 'edit-project') {
+        const p = (currentData?.projects || []).find(x => x.id === +e.target.dataset.projectId);
         if (p) openProjectModal(p);
-      } else if (action === 'delete-project') {
-        await deleteProject(+e.target.dataset.projectId);
-      } else if (action === 'sync-project') {
-        await syncProject(+e.target.dataset.projectId, e.target);
-      } else if (action === 'summarize-ci') {
-        await summarizeOne(+e.target.dataset.ciId, e.target);
-      } else if (action === 'delete-ci') {
-        await deleteCodeIndex(+e.target.dataset.ciId);
-      } else if (action === 'batch-summarize') {
-        const sel = document.getElementById('ci-filter-project');
-        const pid = sel && sel.value ? +sel.value : null;
-        await batchSummarize(pid);
-      } else if (action === 'new-bug') {
-        openBugModal();
-      } else if (action === 'edit-bug') {
-        const id = +e.target.dataset.bugId;
-        const b = (currentData?.project_bug_logs || []).find(x => x.id === id);
+      }
+      else if (action === 'delete-project') await deleteProject(+e.target.dataset.projectId);
+      else if (action === 'sync-project') await syncProject(+e.target.dataset.projectId, e.target);
+      else if (action === 'summarize-files') await summarizeProjectFiles(+e.target.dataset.projectId);
+      else if (action === 'summarize-ci') await summarizeOne(+e.target.dataset.ciId, e.target);
+      else if (action === 'delete-ci') await deleteCodeIndex(+e.target.dataset.ciId);
+      else if (action === 'new-bug') openBugModal();
+      else if (action === 'edit-bug') {
+        const b = (currentData?.project_bug_logs || []).find(x => x.id === +e.target.dataset.bugId);
         if (b) openBugModal(b);
-      } else if (action === 'delete-bug') {
-        await deleteBug(+e.target.dataset.bugId);
       }
+      else if (action === 'delete-bug') await deleteBug(+e.target.dataset.bugId);
     });
 
-    // 项目筛选下拉框（变更后过滤表格）
-    document.addEventListener('change', (e) => {
-      if (e.target.id === 'ci-filter-project') {
-        const pid = e.target.value;
-        document.querySelectorAll('#ci-table-container tbody tr').forEach(tr => {
-          if (!pid || tr.dataset.ciProject === pid) tr.style.display = '';
-          else tr.style.display = 'none';
-        });
-      }
-    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
 
-    // ESC 关模态框
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeModal();
-    });
-
-    // ===== 对话记录（原有，保留不动） =====
+    // ===== 对话记录（原样保留） =====
     function renderChatHistory(chatHistory) {
-      if (!chatHistory || chatHistory.length === 0) {
-        return `<div class="section"><h2>💬 对话记录 (0)</h2><div class="empty">暂无对话记录</div></div>`;
-      }
+      if (!chatHistory || chatHistory.length === 0) return `<div class="section"><h2>💬 对话记录 (0)</h2><div class="empty">暂无对话记录</div></div>`;
       const sessionsMap = {};
-      chatHistory.forEach(m => {
-        if (!sessionsMap[m.session_id]) sessionsMap[m.session_id] = [];
-        sessionsMap[m.session_id].push(m);
-      });
+      chatHistory.forEach(m => { if (!sessionsMap[m.session_id]) sessionsMap[m.session_id] = []; sessionsMap[m.session_id].push(m); });
       const sessions = Object.entries(sessionsMap).map(([sessionId, messages]) => {
         messages.sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
         return { session_id: sessionId, messages, start_time: messages[0]?.created_at || '' };
       }).sort((a, b) => (b.start_time || '').localeCompare(a.start_time || ''));
       chatState.data = sessions;
-      return `<div class="section">
-        <h2>💬 对话记录 (${sessions.length} 个会话 · ${chatHistory.length} 条消息)</h2>
+      return `<div class="section"><h2>💬 对话记录 (${sessions.length} 个会话 · ${chatHistory.length} 条消息)</h2>
         <div class="chat-toolbar">
           <input type="text" id="chat-search" placeholder="🔍 搜索消息内容..." value="${escapeHtml(chatState.filter)}">
           <button id="chat-select-all-btn">全选可见 (0)</button>
@@ -697,26 +489,19 @@
           <button id="chat-expand-all-btn">全部展开</button>
           <button id="chat-collapse-all-btn">全部折叠</button>
         </div>
-        <div id="chat-sessions"></div>
-      </div>`;
+        <div id="chat-sessions"></div></div>`;
     }
 
     function msgKey(sessionId, msgId) { return sessionId + '::' + msgId; }
-
     function getSessionSelectionState(sessionId) {
       const session = chatState.data.find(s => s.session_id === sessionId);
       if (!session) return 'none';
-      const total = session.messages.length;
-      let sel = 0;
+      const total = session.messages.length; let sel = 0;
       session.messages.forEach(m => { if (chatState.selected.has(msgKey(sessionId, m.id))) sel++; });
-      if (sel === 0) return 'none';
-      if (sel === total) return 'all';
-      return 'some';
+      if (sel === 0) return 'none'; if (sel === total) return 'all'; return 'some';
     }
-
     function renderChatSessionsHtml() {
-      const sessionsEl = document.getElementById('chat-sessions');
-      if (!sessionsEl) return;
+      const sessionsEl = document.getElementById('chat-sessions'); if (!sessionsEl) return;
       const q = chatState.filter.trim().toLowerCase();
       const filtered = chatState.data.map(session => {
         const messages = q ? session.messages.filter(m => (m.content || '').toLowerCase().includes(q)) : session.messages;
@@ -737,67 +522,42 @@
         const isCollapsed = chatState.collapsed.has(session.session_id);
         const hasSelected = sessionState !== 'none';
         const startTime = session.messages[0]?.created_at?.slice(0, 16) || '';
-        const visibleMsgs = session.visibleMessages.length;
-        const totalMsgs = original.messages.length;
+        const visibleMsgs = session.visibleMessages.length; const totalMsgs = original.messages.length;
         const countLabel = visibleMsgs === totalMsgs ? visibleMsgs + ' 条消息' : visibleMsgs + '/' + totalMsgs + ' 条消息';
-        let selInSession = 0;
-        original.messages.forEach(m => { if (chatState.selected.has(msgKey(session.session_id, m.id))) selInSession++; });
+        let selInSession = 0; original.messages.forEach(m => { if (chatState.selected.has(msgKey(session.session_id, m.id))) selInSession++; });
         const selLabel = selInSession > 0 ? '<span class="sel-count">已选 ' + selInSession + '/' + totalMsgs + '</span>' : '';
         const msgsHtml = session.visibleMessages.map(m => {
           const isUser = m.role === 'user';
-          const avatar = isUser ? '我' : 'AI';
-          const roleLabel = isUser ? '用户' : '助手';
-          const time = (m.created_at || '').slice(11, 19);
           const key = msgKey(session.session_id, m.id);
           const isSelected = chatState.selected.has(key);
           return '<div class="chat-message ' + m.role + (isSelected ? ' selected' : '') + '" data-key="' + escapeHtml(key) + '">' +
             '<input type="checkbox" class="chat-msg-check"' + (isSelected ? ' checked' : '') + '>' +
-            '<div class="avatar">' + avatar + '</div>' +
-            '<div class="content-wrap">' +
-              '<div class="meta"><span class="role-label">' + roleLabel + '</span><span>' + escapeHtml(time) + '</span><button class="copy-btn">复制</button></div>' +
-              '<div class="content">' + escapeHtml(m.content) + '</div>' +
-            '</div>' +
-          '</div>';
+            '<div class="avatar">' + (isUser ? '我' : 'AI') + '</div>' +
+            '<div class="content-wrap"><div class="meta"><span class="role-label">' + (isUser ? '用户' : '助手') + '</span><span>' + escapeHtml((m.created_at||'').slice(11,19)) + '</span><button class="copy-btn">复制</button></div>' +
+            '<div class="content">' + escapeHtml(m.content) + '</div></div></div>';
         }).join('');
         return '<div class="chat-session' + (isCollapsed ? ' collapsed' : '') + (hasSelected ? ' has-selected' : '') + '" data-session="' + escapeHtml(session.session_id) + '">' +
-          '<div class="chat-session-header">' +
-            '<input type="checkbox" class="chat-session-check"' + (sessionState === 'all' ? ' checked' : '') + '>' +
-            '<div class="chat-session-title">' +
-              '<span class="chat-session-id">' + escapeHtml(session.session_id) + '</span>' +
-              '<span class="chat-session-meta"><span>📅 ' + escapeHtml(startTime) + '</span><span class="count">' + countLabel + '</span>' + selLabel + '</span>' +
-            '</div>' +
-            '<div class="chat-session-actions">' +
-              '<button class="chat-copy-session-btn">📋 复制会话</button>' +
-              '<button class="chat-toggle-btn">' + (isCollapsed ? '展开 ▼' : '收起 ▲') + '</button>' +
-            '</div>' +
-          '</div>' +
-          '<div class="chat-session-body">' + msgsHtml + '</div>' +
-        '</div>';
+          '<div class="chat-session-header"><input type="checkbox" class="chat-session-check"' + (sessionState === 'all' ? ' checked' : '') + '>' +
+          '<div class="chat-session-title"><span class="chat-session-id">' + escapeHtml(session.session_id) + '</span>' +
+          '<span class="chat-session-meta"><span>📅 ' + escapeHtml(startTime) + '</span><span class="count">' + countLabel + '</span>' + selLabel + '</span></div>' +
+          '<div class="chat-session-actions"><button class="chat-copy-session-btn">📋 复制会话</button><button class="chat-toggle-btn">' + (isCollapsed ? '展开 ▼' : '收起 ▲') + '</button></div></div>' +
+          '<div class="chat-session-body">' + msgsHtml + '</div></div>';
       }).join('');
       document.querySelectorAll('.chat-session').forEach(el => {
-        const sessionId = el.dataset.session;
-        const sessionState = getSessionSelectionState(sessionId);
-        const cb = el.querySelector('.chat-session-check');
-        if (cb) cb.indeterminate = (sessionState === 'some');
+        const sessionId = el.dataset.session; const sessionState = getSessionSelectionState(sessionId);
+        const cb = el.querySelector('.chat-session-check'); if (cb) cb.indeterminate = (sessionState === 'some');
       });
       bindChatEvents();
     }
-
     function bindChatEvents() {
       document.querySelectorAll('.chat-msg-check').forEach(cb => {
-        cb.addEventListener('change', e => {
-          const key = e.target.closest('.chat-message').dataset.key;
-          if (e.target.checked) chatState.selected.add(key);
-          else chatState.selected.delete(key);
-          renderChatSessionsHtml();
-        });
+        cb.addEventListener('change', e => { const key = e.target.closest('.chat-message').dataset.key; if (e.target.checked) chatState.selected.add(key); else chatState.selected.delete(key); renderChatSessionsHtml(); });
         cb.addEventListener('click', e => e.stopPropagation());
       });
       document.querySelectorAll('.chat-session-check').forEach(cb => {
         cb.addEventListener('change', e => {
           const sessionId = e.target.closest('.chat-session').dataset.session;
-          const session = chatState.data.find(s => s.session_id === sessionId);
-          if (!session) return;
+          const session = chatState.data.find(s => s.session_id === sessionId); if (!session) return;
           const currentState = getSessionSelectionState(sessionId);
           if (currentState === 'all') session.messages.forEach(m => chatState.selected.delete(msgKey(sessionId, m.id)));
           else session.messages.forEach(m => chatState.selected.add(msgKey(sessionId, m.id)));
@@ -809,179 +569,104 @@
         h.addEventListener('click', e => {
           if (e.target.closest('input, button')) return;
           const sessionId = h.closest('.chat-session').dataset.session;
-          if (chatState.collapsed.has(sessionId)) chatState.collapsed.delete(sessionId);
-          else chatState.collapsed.add(sessionId);
+          if (chatState.collapsed.has(sessionId)) chatState.collapsed.delete(sessionId); else chatState.collapsed.add(sessionId);
           renderChatSessionsHtml();
         });
       });
       document.querySelectorAll('.chat-copy-session-btn').forEach(btn => {
-        btn.addEventListener('click', e => {
-          e.stopPropagation();
-          copyChatSession(btn.closest('.chat-session').dataset.session);
-        });
+        btn.addEventListener('click', e => { e.stopPropagation(); copyChatSession(btn.closest('.chat-session').dataset.session); });
       });
       document.querySelectorAll('.chat-message .copy-btn').forEach(btn => {
-        btn.addEventListener('click', e => {
-          e.stopPropagation();
-          const content = btn.closest('.chat-message').querySelector('.content').innerText;
-          copyChatText(content);
-          showChatToast('已复制消息');
-        });
+        btn.addEventListener('click', e => { e.stopPropagation(); copyChatText(btn.closest('.chat-message').querySelector('.content').innerText); showChatToast('已复制消息'); });
       });
     }
-
     function bindChatToolbarEvents() {
-      const searchInput = document.getElementById('chat-search');
-      if (searchInput) searchInput.addEventListener('input', e => { chatState.filter = e.target.value; renderChatSessionsHtml(); });
-      const selectAllBtn = document.getElementById('chat-select-all-btn');
-      if (selectAllBtn) selectAllBtn.addEventListener('click', () => {
-        const q = chatState.filter.trim().toLowerCase();
-        chatState.data.forEach(session => session.messages.forEach(m => {
-          const visible = !q || (m.content || '').toLowerCase().includes(q);
-          if (visible) chatState.selected.add(msgKey(session.session_id, m.id));
-        }));
-        renderChatSessionsHtml();
-      });
-      const clearBtn = document.getElementById('chat-clear-selection-btn');
-      if (clearBtn) clearBtn.addEventListener('click', () => { chatState.selected.clear(); renderChatSessionsHtml(); });
-      const copySelBtn = document.getElementById('chat-copy-selected-btn');
-      if (copySelBtn) copySelBtn.addEventListener('click', () => copySelectedChat());
-      const copyAllBtn = document.getElementById('chat-copy-all-btn');
-      if (copyAllBtn) copyAllBtn.addEventListener('click', () => copyAllChat());
-      const expandAllBtn = document.getElementById('chat-expand-all-btn');
-      if (expandAllBtn) expandAllBtn.addEventListener('click', () => { chatState.collapsed.clear(); renderChatSessionsHtml(); });
-      const collapseAllBtn = document.getElementById('chat-collapse-all-btn');
-      if (collapseAllBtn) collapseAllBtn.addEventListener('click', () => { chatState.data.forEach(s => chatState.collapsed.add(s.session_id)); renderChatSessionsHtml(); });
+      const si = document.getElementById('chat-search'); if (si) si.addEventListener('input', e => { chatState.filter = e.target.value; renderChatSessionsHtml(); });
+      const sa = document.getElementById('chat-select-all-btn'); if (sa) sa.addEventListener('click', () => { const q = chatState.filter.trim().toLowerCase(); chatState.data.forEach(s => s.messages.forEach(m => { const v = !q || (m.content || '').toLowerCase().includes(q); if (v) chatState.selected.add(msgKey(s.session_id, m.id)); })); renderChatSessionsHtml(); });
+      const cb = document.getElementById('chat-clear-selection-btn'); if (cb) cb.addEventListener('click', () => { chatState.selected.clear(); renderChatSessionsHtml(); });
+      const cs = document.getElementById('chat-copy-selected-btn'); if (cs) cs.addEventListener('click', () => copySelectedChat());
+      const ca = document.getElementById('chat-copy-all-btn'); if (ca) ca.addEventListener('click', () => copyAllChat());
+      const ea = document.getElementById('chat-expand-all-btn'); if (ea) ea.addEventListener('click', () => { chatState.collapsed.clear(); renderChatSessionsHtml(); });
+      const co = document.getElementById('chat-collapse-all-btn'); if (co) co.addEventListener('click', () => { chatState.data.forEach(s => chatState.collapsed.add(s.session_id)); renderChatSessionsHtml(); });
     }
-
     function copyChatSession(sessionId) {
-      const session = chatState.data.find(s => s.session_id === sessionId);
-      if (!session) return;
+      const session = chatState.data.find(s => s.session_id === sessionId); if (!session) return;
       const lines = session.messages.map(m => '[' + m.created_at + '] ' + (m.role === 'user' ? '用户' : '助手') + ': ' + m.content);
-      copyChatText('=== 会话 ' + sessionId + ' ===\n' + lines.join('\n'));
-      showChatToast('已复制整个会话');
+      copyChatText('=== 会话 ' + sessionId + ' ===\n' + lines.join('\n')); showChatToast('已复制整个会话');
     }
-
     function copySelectedChat() {
       if (chatState.selected.size === 0) return;
       const parts = [];
-      chatState.data.forEach(session => {
-        const lines = [];
-        session.messages.forEach(m => {
-          if (!chatState.selected.has(msgKey(session.session_id, m.id))) return;
-          lines.push('[' + m.created_at + '] ' + (m.role === 'user' ? '用户' : '助手') + ': ' + m.content);
-        });
-        if (lines.length > 0) parts.push('=== 会话 ' + session.session_id + ' ===\n' + lines.join('\n'));
-      });
-      copyChatText(parts.join('\n\n'));
-      showChatToast('已复制 ' + chatState.selected.size + ' 条消息');
+      chatState.data.forEach(session => { const lines = []; session.messages.forEach(m => { if (!chatState.selected.has(msgKey(session.session_id, m.id))) return; lines.push('[' + m.created_at + '] ' + (m.role === 'user' ? '用户' : '助手') + ': ' + m.content); }); if (lines.length) parts.push('=== 会话 ' + session.session_id + ' ===\n' + lines.join('\n')); });
+      copyChatText(parts.join('\n\n')); showChatToast('已复制 ' + chatState.selected.size + ' 条消息');
     }
-
     function copyAllChat() {
-      const parts = chatState.data.map(session => {
-        const lines = session.messages.map(m => '[' + m.created_at + '] ' + (m.role === 'user' ? '用户' : '助手') + ': ' + m.content);
-        return '=== 会话 ' + session.session_id + ' ===\n' + lines.join('\n');
-      });
-      copyChatText(parts.join('\n\n'));
-      showChatToast('已复制全部对话');
+      const parts = chatState.data.map(session => { const lines = session.messages.map(m => '[' + m.created_at + '] ' + (m.role === 'user' ? '用户' : '助手') + ': ' + m.content); return '=== 会话 ' + session.session_id + ' ===\n' + lines.join('\n'); });
+      copyChatText(parts.join('\n\n')); showChatToast('已复制全部对话');
     }
-
-    function copyChatText(text) {
-      if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => fallbackCopyChat(text));
-      else fallbackCopyChat(text);
-    }
-
-    function fallbackCopyChat(text) {
-      const ta = document.createElement('textarea');
-      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); } catch(e) {}
-      document.body.removeChild(ta);
-    }
-
-    function showChatToast(msg) {
-      const t = document.getElementById('chat-toast');
-      if (!t) return;
-      t.textContent = msg;
-      t.classList.add('show');
-      clearTimeout(t._timer);
-      t._timer = setTimeout(() => t.classList.remove('show'), 1800);
-    }
+    function copyChatText(text) { if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => fallbackCopyChat(text)); else fallbackCopyChat(text); }
+    function fallbackCopyChat(text) { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch(e) {} document.body.removeChild(ta); }
+    function showChatToast(msg) { const t = document.getElementById('chat-toast'); if (!t) return; t.textContent = msg; t.classList.add('show'); clearTimeout(t._timer); t._timer = setTimeout(() => t.classList.remove('show'), 1800); }
 
     // ===== 主渲染 =====
     function render(data) {
       currentData = data;
       let html = '';
 
-      // 原有：11 张表
       const tables = [
         { name: 'persons', title: '👤 人物', cols: ['id','name','nickname','gender','birthday','notes','user_id'] },
         { name: 'person_attributes', title: '🏷️ 人物属性', cols: ['id','person_id','attr_name','attr_value','notes','user_id'] },
         { name: 'person_relations', title: '🔗 人物关系', cols: ['id','person_a_id','person_b_id','relation','reverse_relation','notes','user_id'] },
         { name: 'events', title: '📅 事件', cols: ['id','title','event_date','type','related_person_id','reminder','notes','user_id'] },
         { name: 'preferences', title: '💡 偏好', cols: ['id','category','attr_name','attr_value','notes','user_id'] },
-        { name: 'projects', title: '📁 项目(旧)', cols: ['id','name','description','tech_stack','status','notes','user_id'] },
-        { name: 'code_index', title: '💻 代码索引(旧)', cols: ['id','project_id','file_path','function_name','brief','tags','user_id'] },
         { name: 'knowledge', title: '📚 知识库', cols: ['id','topic','content','source','tags','user_id'] },
         { name: 'decisions', title: '✍️ 决策', cols: ['id','title','reason','date','notes','user_id'] },
         { name: 'assets', title: '💰 资产', cols: ['id','name','type','detail','notes','user_id'] },
         { name: 'ai_personality', title: '🧠 个性规则', cols: ['id','rule_type','rule_content','trigger_keywords','source','user_id'] }
       ];
-      // 注意：projects 和 code_index 由下方"项目与代码"区块单独展示，这里不再重复渲染
-      const tablesForRender = tables.filter(t => t.name !== 'projects' && t.name !== 'code_index');
-      tablesForRender.forEach(t => {
-        html += renderTable(t.title, data[t.name], t.cols, t.name);
-      });
+      tables.forEach(t => { html += renderTable(t.title, data[t.name], t.cols, t.name); });
 
-      // 新增：项目与代码
-      html += renderProjects(data.projects, data.code_index, data.project_bug_logs);
+      // 项目与代码
+      html += `<div class="section">
+        <h2>📁 项目与代码 <button class="small" data-action="new-project">+ 新增项目</button></h2>
+        ${renderProjectsTree(data.projects, data.code_index)}
+      </div>`;
 
-      // 对话记录（最后）
+      // Bug 记录
+      html += `<div class="section">
+        <h2>🐛 Bug / 修改记录 (${(data.project_bug_logs || []).length}) <button class="small" data-action="new-bug">+ 新增记录</button></h2>
+        ${renderBugLogs(data.project_bug_logs, data.projects)}
+      </div>`;
+
+      // 对话记录
       html += renderChatHistory(data.chat_history);
 
       document.getElementById('content').innerHTML = html;
 
-      // 绑定原有 11 张表的按钮
       document.querySelectorAll('.save-btn').forEach(btn => {
         btn.addEventListener('click', async () => {
-          const id = btn.dataset.id;
-          const table = btn.dataset.table;
-          const row = btn.closest('tr');
-          const cells = row.querySelectorAll('td[contenteditable="true"]');
-          const updateData = {};
-          cells.forEach(cell => { updateData[cell.dataset.col] = cell.innerText.trim(); });
+          const id = btn.dataset.id; const table = btn.dataset.table;
+          const row = btn.closest('tr'); const cells = row.querySelectorAll('td[contenteditable="true"]');
+          const updateData = {}; cells.forEach(cell => { updateData[cell.dataset.col] = cell.innerText.trim(); });
           try {
-            const res = await fetch(API_BASE + '/api/admin/update', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-              body: JSON.stringify({ table, id, data: updateData })
-            });
+            const res = await fetch(API_BASE + '/api/admin/update', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ table, id, data: updateData }) });
             const result = await res.json();
-            if (result.success) alert('更新成功');
-            else alert('更新失败：' + (result.error || '未知错误'));
+            if (result.success) alert('更新成功'); else alert('更新失败：' + (result.error || '未知错误'));
           } catch(e) { alert('网络错误'); }
         });
       });
-
       document.querySelectorAll('.delete-btn').forEach(btn => {
         btn.addEventListener('click', async () => {
           if (!confirm('确定要删除这条记录吗？此操作不可恢复。')) return;
-          const id = btn.dataset.id;
-          const table = btn.dataset.table;
+          const id = btn.dataset.id; const table = btn.dataset.table;
           try {
-            const res = await fetch(API_BASE + '/api/admin/delete', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-              body: JSON.stringify({ table, id })
-            });
+            const res = await fetch(API_BASE + '/api/admin/delete', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ table, id }) });
             const result = await res.json();
-            if (result.success) { alert('删除成功'); loadData(); }
-            else alert('删除失败：' + (result.error || '未知错误'));
+            if (result.success) { alert('删除成功'); loadData(); } else alert('删除失败：' + (result.error || '未知错误'));
           } catch(e) { alert('网络错误'); }
         });
       });
 
-      // 对话记录
       renderChatSessionsHtml();
       bindChatToolbarEvents();
     }
