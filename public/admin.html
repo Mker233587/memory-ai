@@ -228,13 +228,13 @@
         const pCollapsed = isCollapsed('project', p.id);
 
         html += `<div class="project-card" data-project-id="${p.id}">
-          <div class="project-header" onclick="toggleCollapse('project', ${p.id})">
+          <div class="project-header" onclick="if(!event.target.closest('button')) toggleCollapse('project', ${p.id})">
             <span class="collapse-icon">${pCollapsed ? '▸' : '▾'}</span>
             <strong>📁 ${escapeHtml(p.name)}</strong>
             ${p.aliases ? `<span class="tag">${escapeHtml(p.aliases)}</span>` : ''}
             <span class="file-cell">${escapeHtml(p.repo_full_name || '未配置仓库')}</span>
             <span class="muted">${fileCount} 文件 · ${cis.length} 索引${p.last_synced_at ? ' · 上次同步 ' + escapeHtml((p.last_synced_at||'').slice(0,16)) : ''}</span>
-            <span class="project-actions" onclick="event.stopPropagation()">
+            <span class="project-actions">
               <button class="small" data-action="sync-project" data-project-id="${p.id}">🔄 同步</button>
               <button class="small secondary" data-action="summarize-files" data-project-id="${p.id}">✨ 文件摘要</button>
               <button class="small secondary" data-action="edit-project" data-project-id="${p.id}">编辑</button>
@@ -247,12 +247,12 @@
             const fileKey = p.id + '::' + filePath;
             const fCollapsed = isCollapsed('file', fileKey);
             return `<div class="file-item">
-              <div class="file-header" onclick="toggleCollapse('file', '${escapeHtml(fileKey)}')">
+              <div class="file-header" onclick="if(!event.target.closest('button')) toggleCollapse('file', '${escapeHtml(fileKey)}')">
                 <span class="collapse-icon">${fCollapsed ? '▸' : '▾'}</span>
                 <span class="file-cell">📄 ${escapeHtml(filePath)}</span>
                 <span class="muted">${funcs.length} 函数</span>
                 <span class="brief-cell${fileCI && fileCI.brief ? '' : ' empty'}">${fileCI && fileCI.brief ? escapeHtml(fileCI.brief) : '(无摘要)'}</span>
-                <span class="project-actions" onclick="event.stopPropagation()">
+                <span class="project-actions">
                   ${fileCI ? `<button class="small" data-action="summarize-ci" data-ci-id="${fileCI.id}">✨ 摘要</button>` : ''}
                 </span>
               </div>
