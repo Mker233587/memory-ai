@@ -582,9 +582,6 @@
     function render(data) {
       let html = '';
 
-      // 新增：对话记录区块放在最前面
-      html += renderChatHistory(data.chat_history);
-
       // 原有：11 张表（内容未动）
       const tables = [
         { name: 'persons', title: '👤 人物', cols: ['id','name','nickname','gender','birthday','notes','user_id'] },
@@ -603,6 +600,9 @@
         html += renderTable(t.title, data[t.name], t.cols, t.name);
       });
 
+      // 新增：对话记录区块放在最后面
+      html += renderChatHistory(data.chat_history);
+      
       document.getElementById('content').innerHTML = html;
 
       // 原有：保存按钮绑定（一字未动）
