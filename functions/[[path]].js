@@ -187,18 +187,32 @@ async function syncProjectCodeIndex(env, userId, projectId) {
 
       if (existing && existing.file_sha === sha) { skipped++; continue; }
 
+      // 先快照旧摘要：文件级用 '__file__'，函数级用函数名
+      const oldRows = await env.DB.prepare(
+        'SELECT function_name, brief FROM code_index WHERE user_id = ? AND project_id = ? AND file_path = ?'
+      ).bind(userId, projectId, fileData.path).all();
+      const briefMap = new Map();
+      for (const r of (oldRows.results || [])) {
+        if (r.brief) briefMap.set(r.function_name ?? '__file__', r.brief);
+      }
+
       const content = base64ToUtf8(fileData.content || '');
       await env.DB.prepare('DELETE FROM code_index WHERE user_id = ? AND project_id = ? AND file_path = ?')
         .bind(userId, projectId, fileData.path).run();
+
+      // 文件级：回填旧摘要（如果有）
       await env.DB.prepare(
-        'INSERT INTO code_index (user_id, project_id, file_path, function_name, brief, tags, file_sha, updated_at) VALUES (?, ?, ?, NULL, NULL, NULL, ?, CURRENT_TIMESTAMP)'
-      ).bind(userId, projectId, fileData.path, sha).run();
+        'INSERT INTO code_index (user_id, project_id, file_path, function_name, brief, tags, file_sha, updated_at) VALUES (?, ?, ?, NULL, ?, NULL, ?, CURRENT_TIMESTAMP)'
+      ).bind(userId, projectId, fileData.path, briefMap.get('__file__') ?? null, sha).run();
+
+      // 函数级：回填旧摘要（按函数名匹配）
       const funcs = extractFunctions(fileData.path, content);
       for (const fn of funcs) {
         await env.DB.prepare(
-          'INSERT INTO code_index (user_id, project_id, file_path, function_name, brief, tags, file_sha, updated_at) VALUES (?, ?, ?, ?, NULL, NULL, ?, CURRENT_TIMESTAMP)'
-        ).bind(userId, projectId, fileData.path, fn, sha).run();
+          'INSERT INTO code_index (user_id, project_id, file_path, function_name, brief, tags, file_sha, updated_at) VALUES (?, ?, ?, ?, ?, NULL, ?, CURRENT_TIMESTAMP)'
+        ).bind(userId, projectId, fileData.path, fn, briefMap.get(fn) ?? null, sha).run();
       }
+
       if (existing) updated++; else added++;
     } catch(e) { errors.push(`${blob.path}: ${e.message}`); }
   }
@@ -776,16 +790,24 @@ ${projectsListText}${personalityText}${bugAskText}
     ];
 
     const messages = [{ role: 'system', content: systemPrompt }, { role: 'user', content: message }];
-    let reply = '抱歉，我无法回复。';
-    try {
-      for (let i = 0; i < 6; i++) {
-        const res = await fetch('https://api.deepseek.com/v1/chat/completions', {
-          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.DEEPSEEK_API_KEY}` },
-          body: JSON.stringify({ model: 'deepseek-chat', messages, temperature: 0.7, max_tokens: 2000, tools, tool_choice: 'auto' })
-        });
-        const data = await res.json();
-        const msg = data.choices?.[0]?.message;
-        if (!msg) break;
+      let reply = '抱歉，我无法回复。';
+      try {
+        for (let i = 0; i < 6; i++) {
+          const res = await fetch('https://api.deepseek.com/v1/chat/completions', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.DEEPSEEK_API_KEY}` },
+            body: JSON.stringify({ model: 'deepseek-chat', messages, temperature: 0.7, max_tokens: 2000, tools, tool_choice: 'auto' })
+          });
+          const data = await res.json();
+          if (!res.ok || data.error) {
+            console.error('DeepSeek HTTP 异常:', res.status, JSON.stringify(data.error || data).slice(0, 500));
+            reply = '调用 AI 失败：' + (data.error?.message || ('HTTP ' + res.status));
+            break;
+          }
+          const msg = data.choices?.[0]?.message;
+          if (!msg) {
+            console.error('DeepSeek 无 choices:', JSON.stringify(data).slice(0, 500));
+            break;
+          }
         if (msg.tool_calls && msg.tool_calls.length > 0) {
           messages.push({ role: 'assistant', content: msg.content || null, tool_calls: msg.tool_calls });
           for (const tc of msg.tool_calls) {
