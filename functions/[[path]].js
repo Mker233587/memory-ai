@@ -2,6 +2,7 @@ import { json, createToken, verifyToken, hashPassword, verifyPassword } from './
 import { syncProjectCodeIndex, summarizeCodeIndex, summarizeBatch } from './_lib/code-index.js';
 import { handleChat } from './_lib/chat.js';
 import { handleManage } from './_lib/manage.js';
+import { handleMedia } from './_lib/media.js';
 
 export async function onRequest(context) {
   const { request, env, waitUntil } = context;
@@ -67,6 +68,10 @@ export async function onRequest(context) {
 
   if (url.pathname.startsWith('/api/manage/')) {
     return handleManage(request, env, userId);
+  }
+
+  if ((url.pathname === '/api/asr' || url.pathname === '/api/attachment/parse') && request.method === 'POST') {
+    return handleMedia(request, env, userId);
   }
 
   if (url.pathname === '/api/chat/history' && request.method === 'GET') {
