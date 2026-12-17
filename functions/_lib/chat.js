@@ -27,26 +27,46 @@ export function compressToolHistory(messages, maxTotalChars = 60000) {
 
 export async function handleChat(request, env, userId, waitUntil) {
   const body = await request.json();
-  const { message, conversationId, sessionId } = body;
-  if (!message) return json({ error: '缺少 message' }, 400);
+  const { message, conversationId, sessionId, attachments } = body;
+
+  const userText = String(message || '').trim() || '请分析附件内容';
+
+  let attachmentChars = 0;
+  const safeAttachments = [];
+  if (Array.isArray(attachments)) {
+    for (const a of attachments) {
+      if (safeAttachments.length >= 3) break;
+      if (!a || !a.filename || typeof a.text !== 'string') continue;
+      const remaining = 24000 - attachmentChars;
+      if (remaining <= 0) break;
+      const text = a.text.slice(0, Math.min(12000, remaining));
+      attachmentChars += text.length;
+      safeAttachments.push({ filename: String(a.filename).slice(0, 120), text });
+    }
+  }
+
+  if (!message && safeAttachments.length === 0) return json({ error: '缺少 message' }, 400);
 
   const isOwner = Number(userId) === 1;
   const sid = sessionId || Date.now().toString();
-  await env.DB.prepare('INSERT INTO chat_history (user_id, session_id, role, content) VALUES (?,?,?,?)').bind(userId, sid, 'user', message).run();
+  const attachNames = safeAttachments.map(a => a.filename).join(', ');
+  const userStoredText = attachNames ? `${userText}\n[附件: ${attachNames}]` : userText;
+
+  await env.DB.prepare('INSERT INTO chat_history (user_id, session_id, role, content) VALUES (?,?,?,?)').bind(userId, sid, 'user', userStoredText).run();
 
   let batchResult;
   try {
     batchResult = await env.DB.batch([
-      env.DB.prepare(`SELECT name,gender,birthday,notes FROM persons WHERE user_id = ? AND (instr(name, ?) > 0 OR instr(notes, ?) > 0) LIMIT 5`).bind(userId, message, message),
-      env.DB.prepare(`SELECT attr_name,attr_value,notes FROM person_attributes WHERE user_id = ? AND (instr(attr_name, ?) > 0 OR instr(attr_value, ?) > 0 OR instr(notes, ?) > 0) LIMIT 5`).bind(userId, message, message, message),
-      env.DB.prepare(`SELECT title,event_date,type,notes FROM events WHERE user_id = ? AND (instr(title, ?) > 0 OR instr(notes, ?) > 0) LIMIT 5`).bind(userId, message, message),
-      env.DB.prepare(`SELECT category,attr_name,attr_value FROM preferences WHERE user_id = ? AND (instr(attr_name, ?) > 0 OR instr(attr_value, ?) > 0) LIMIT 5`).bind(userId, message, message),
-      env.DB.prepare(`SELECT topic,content FROM knowledge WHERE user_id = ? AND (instr(topic, ?) > 0 OR instr(content, ?) > 0) LIMIT 5`).bind(userId, message, message),
-      env.DB.prepare(`SELECT name,aliases,repo_full_name,description,status FROM projects WHERE user_id = ? AND (instr(name, ?) > 0 OR instr(aliases, ?) > 0 OR instr(description, ?) > 0) LIMIT 5`).bind(userId, message, message, message),
-      env.DB.prepare(`SELECT title,reason FROM decisions WHERE user_id = ? AND (instr(title, ?) > 0 OR instr(reason, ?) > 0) LIMIT 5`).bind(userId, message, message),
-      env.DB.prepare(`SELECT name,type,detail FROM assets WHERE user_id = ? AND (instr(name, ?) > 0 OR instr(detail, ?) > 0) LIMIT 5`).bind(userId, message, message),
-      env.DB.prepare(`SELECT project_id,file_path,function_name,brief,tags FROM code_index WHERE user_id = ? AND (instr(file_path, ?) > 0 OR instr(function_name, ?) > 0 OR instr(brief, ?) > 0 OR instr(tags, ?) > 0) LIMIT 5`).bind(userId, message, message, message, message),
-      env.DB.prepare(`SELECT r.id, r.relation, r.reverse_relation, r.notes, a.name AS a_name, b.name AS b_name FROM person_relations r LEFT JOIN persons a ON a.id = r.person_a_id LEFT JOIN persons b ON b.id = r.person_b_id WHERE r.user_id = ? AND r.status = 'active' AND (instr(a.name, ?) > 0 OR instr(b.name, ?) > 0 OR instr(r.relation, ?) > 0 OR instr(r.reverse_relation, ?) > 0) LIMIT 5`).bind(userId, message, message, message, message),
+      env.DB.prepare(`SELECT name,gender,birthday,notes FROM persons WHERE user_id = ? AND (instr(name, ?) > 0 OR instr(notes, ?) > 0) LIMIT 5`).bind(userId, userText, userText),
+      env.DB.prepare(`SELECT attr_name,attr_value,notes FROM person_attributes WHERE user_id = ? AND (instr(attr_name, ?) > 0 OR instr(attr_value, ?) > 0 OR instr(notes, ?) > 0) LIMIT 5`).bind(userId, userText, userText, userText),
+      env.DB.prepare(`SELECT title,event_date,type,notes FROM events WHERE user_id = ? AND (instr(title, ?) > 0 OR instr(notes, ?) > 0) LIMIT 5`).bind(userId, userText, userText),
+      env.DB.prepare(`SELECT category,attr_name,attr_value FROM preferences WHERE user_id = ? AND (instr(attr_name, ?) > 0 OR instr(attr_value, ?) > 0) LIMIT 5`).bind(userId, userText, userText),
+      env.DB.prepare(`SELECT topic,content FROM knowledge WHERE user_id = ? AND (instr(topic, ?) > 0 OR instr(content, ?) > 0) LIMIT 5`).bind(userId, userText, userText),
+      env.DB.prepare(`SELECT name,aliases,repo_full_name,description,status FROM projects WHERE user_id = ? AND (instr(name, ?) > 0 OR instr(aliases, ?) > 0 OR instr(description, ?) > 0) LIMIT 5`).bind(userId, userText, userText, userText),
+      env.DB.prepare(`SELECT title,reason FROM decisions WHERE user_id = ? AND (instr(title, ?) > 0 OR instr(reason, ?) > 0) LIMIT 5`).bind(userId, userText, userText),
+      env.DB.prepare(`SELECT name,type,detail FROM assets WHERE user_id = ? AND (instr(name, ?) > 0 OR instr(detail, ?) > 0) LIMIT 5`).bind(userId, userText, userText),
+      env.DB.prepare(`SELECT project_id,file_path,function_name,brief,tags FROM code_index WHERE user_id = ? AND (instr(file_path, ?) > 0 OR instr(function_name, ?) > 0 OR instr(brief, ?) > 0 OR instr(tags, ?) > 0) LIMIT 5`).bind(userId, userText, userText, userText, userText),
+      env.DB.prepare(`SELECT r.id, r.relation, r.reverse_relation, r.notes, a.name AS a_name, b.name AS b_name FROM person_relations r LEFT JOIN persons a ON a.id = r.person_a_id LEFT JOIN persons b ON b.id = r.person_b_id WHERE r.user_id = ? AND r.status = 'active' AND (instr(a.name, ?) > 0 OR instr(b.name, ?) > 0 OR instr(r.relation, ?) > 0 OR instr(r.reverse_relation, ?) > 0) LIMIT 5`).bind(userId, userText, userText, userText, userText),
       env.DB.prepare('SELECT role, content FROM chat_history WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 10').bind(userId),
       env.DB.prepare('SELECT * FROM ai_personality WHERE user_id = ?').bind(userId),
       env.DB.prepare('SELECT name, aliases, repo_full_name, repo_branch, description, status FROM projects WHERE user_id = ? ORDER BY id').bind(userId)
@@ -67,7 +87,7 @@ export async function handleChat(request, env, userId, waitUntil) {
 
   let snippetsText = '';
   try {
-    const emb = await env.AI.run('@cf/baai/bge-m3', { text: [message] });
+    const emb = await env.AI.run('@cf/baai/bge-m3', { text: [userText] });
     const vecResults = await env.VECTOR_INDEX.query(emb.data[0], { topK: 5, returnMetadata: 'all', filter: { user_id: { $eq: userId } } });
     snippetsText = vecResults.matches.map(m => m.metadata?.text || '').filter(t => t).join('\n---\n');
   } catch(e) { console.error('向量检索失败:', e.message || e); }
@@ -161,7 +181,10 @@ ${projectsListText}${personalityText}${bugAskText}${repoPrompt}
     { type: 'function', function: { name: 'delete_draft_branch', description: '用户要求回退/放弃时，删除草稿分支（不影响 main）。', parameters: { type: 'object', properties: { branch: { type: 'string' }, repo: { type: 'string' } }, required: ['branch'] } } }
   ] : [];
 
-  const messages = [{ role: 'system', content: systemPrompt }, { role: 'user', content: message }];
+  const attachmentContext = safeAttachments.map(a => `【附件：${a.filename}】\n${a.text}`).join('\n\n');
+  const modelUserContent = attachmentContext ? `${userText}\n\n${attachmentContext}` : userText;
+
+  const messages = [{ role: 'system', content: systemPrompt }, { role: 'user', content: modelUserContent }];
   let reply = '';
   let lastToolInfo = '';
   try {
@@ -245,7 +268,7 @@ ${projectsListText}${personalityText}${bugAskText}${repoPrompt}
   await env.DB.prepare('INSERT INTO chat_history (user_id, session_id, role, content) VALUES (?,?,?,?)').bind(userId, sid, 'assistant', reply).run();
 
   waitUntil((async () => {
-    const fullText = `用户: ${message}\n助手: ${reply}`;
+    const fullText = `用户: ${userStoredText}\n助手: ${reply}`;
     const knownRelationsText = await buildKnownRelationsText(env, userId);
 
     let knownBugsText = '';
