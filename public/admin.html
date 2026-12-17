@@ -27,7 +27,6 @@
     button:disabled { opacity: 0.5; cursor: not-allowed; }
     .action-bar { display: flex; gap: 10px; align-items: center; margin-bottom: 20px; flex-wrap: wrap; }
 
-    /* 项目树 */
     .project-card { background: #0f172a; border-radius: 10px; margin-bottom: 12px; border: 1px solid #334155; overflow: hidden; }
     .project-header { padding: 12px 16px; display: flex; align-items: center; gap: 10px; cursor: pointer; flex-wrap: wrap; }
     .project-header:hover { background: #1e293b; }
@@ -54,7 +53,6 @@
     .brief-cell.empty { color: #64748b; font-style: italic; }
     .muted { color: #94a3b8; font-size: 0.78rem; }
 
-    /* 模态框 */
     .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.6); display: none; align-items: center; justify-content: center; z-index: 2000; }
     .modal-overlay.show { display: flex; }
     .modal { background: #1e293b; border-radius: 12px; padding: 24px; width: 90%; max-width: 620px; max-height: 90vh; overflow-y: auto; border: 1px solid #334155; }
@@ -67,14 +65,12 @@
     .modal-actions button { margin: 0; }
     .modal-actions .primary { background: #059669; }
 
-    /* Bug 区块 */
     .bug-row { padding: 8px 0; border-bottom: 1px solid #334155; display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
     .bug-row:last-child { border-bottom: none; }
     .bug-row .bug-id { color: #94a3b8; font-size: 0.8rem; font-family: ui-monospace, monospace; }
     .bug-row .bug-issue { flex: 1; min-width: 200px; }
     .bug-row .bug-actions { margin-left: auto; display: flex; gap: 4px; }
 
-    /* 对话记录 */
     .chat-toolbar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
     .chat-toolbar input[type="text"] { flex: 1; min-width: 180px; padding: 8px 12px; background: #0f172a; border: 1px solid #334155; border-radius: 8px; color: #f8fafc; font-size: 0.85rem; outline: none; }
     .chat-toolbar input[type="text"]:focus { border-color: #3b82f6; }
@@ -118,14 +114,18 @@
     .chat-message:hover .copy-btn { opacity: 1; }
     .chat-toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #059669; color: #fff; padding: 10px 20px; border-radius: 8px; font-size: 0.85rem; opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 1000; }
     .chat-toast.show { opacity: 1; }
+    .view-banner { background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.4); color: #fcd34d; padding: 8px 12px; border-radius: 8px; margin-bottom: 14px; font-size: 0.85rem; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .view-banner a { color: #93c5fd; }
   </style>
 </head>
 <body>
   <h1>🧠 记忆数据管理</h1>
+  <div id="viewBanner"></div>
   <div class="action-bar">
     <button onclick="location.href='chat.html'">返回聊天</button>
+    <button id="manageBtn" style="display:none;" onclick="location.href='manage.html'">返回管理台</button>
     <button onclick="logout()">退出登录</button>
-    <button class="danger" onclick="clearAllData()">⚠️ 清空所有记忆</button>
+    <button class="danger" onclick="clearAllData()">⚠️ 清空记忆</button>
   </div>
   <div id="content">加载中...</div>
   <div class="chat-toast" id="chat-toast">已复制</div>
@@ -138,14 +138,60 @@
     const token = localStorage.getItem('token');
     if (!token) location.href = 'login.html';
 
+    function getUserId(t) { try { return JSON.parse(atob(t.split('.')[1])).userId; } catch (e) { return null; } }
+    const currentUserId = getUserId(token);
+    const isOwner = Number(currentUserId) === 1;
+
+    const urlParams = new URLSearchParams(location.search);
+    let targetUserId = Number(urlParams.get('user_id')) || currentUserId;
+    if (!isOwner) targetUserId = currentUserId;
+    const viewingOther = isOwner && Number(targetUserId) !== 1;
+
+    if (isOwner) document.getElementById('manageBtn').style.display = 'inline-block';
+
+    if (viewingOther) {
+      document.getElementById('viewBanner').innerHTML = `
+        <div class="view-banner">
+          <span>正在查看用户 ID ${targetUserId} 的数据（只读项目/Bug 操作）</span>
+          <span><a href="admin.html">返回我的后台</a> · <a href="manage.html">返回管理台</a></span>
+        </div>
+      `;
+    } else if (isOwner) {
+      document.getElementById('viewBanner').innerHTML = `
+        <div class="view-banner" style="background:rgba(59,130,246,.12);border-color:rgba(59,130,246,.35);color:#93c5fd;">
+          <span>当前是你的管理员后台</span>
+          <span><a href="manage.html">进入管理台</a></span>
+        </div>
+      `;
+    }
+
+    function toLoginExpired() {
+      localStorage.removeItem('token');
+      location.href = 'login.html?expired=1';
+    }
+
+    async function apiFetch(url, options = {}) {
+      const res = await fetch(API_BASE + url, {
+        ...options,
+        headers: {
+          ...(options.headers || {}),
+          Authorization: 'Bearer ' + token
+        }
+      });
+      if (res.status === 401) {
+        toLoginExpired();
+        throw new Error('unauthorized');
+      }
+      return res;
+    }
+
     const chatState = { filter: '', selected: new Set(), collapsed: new Set(), data: [] };
     let currentData = null;
 
-    // 折叠状态存 localStorage
     const collapseState = JSON.parse(localStorage.getItem('admin_collapse') || '{}');
     function isCollapsed(type, key) {
       const k = type + ':' + key;
-      return collapseState[k] !== 'expanded';   // 默认折叠
+      return collapseState[k] !== 'expanded';
     }
     function toggleCollapse(type, key) {
       const k = type + ':' + key;
@@ -154,25 +200,42 @@
       render(currentData);
     }
 
-    function logout() { localStorage.clear(); location.href = 'login.html'; }
+    function logout() {
+      localStorage.removeItem('token');
+      location.href = 'login.html';
+    }
 
     async function clearAllData() {
-      if (!confirm('确定要清空你的所有记忆数据吗？此操作不可恢复！')) return;
+      const who = viewingOther ? `用户 ID ${targetUserId}` : '你';
+      if (!confirm(`确定要清空${who}的所有记忆数据吗？此操作不可恢复！`)) return;
       try {
-        const res = await fetch(API_BASE + '/api/admin/clear', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } });
+        const res = await apiFetch('/api/admin/clear', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ target_user_id: targetUserId })
+        });
         const data = await res.json();
         if (data.success) { alert('已清空'); loadData(); }
         else alert('清空失败：' + (data.error || '未知错误'));
-      } catch(e) { alert('网络错误'); }
+      } catch(e) {
+        if (e.message !== 'unauthorized') alert('网络错误');
+      }
     }
 
     async function loadData() {
       try {
-        const res = await fetch(API_BASE + '/api/admin', { headers: { 'Authorization': 'Bearer ' + token } });
+        const q = targetUserId ? ('?user_id=' + encodeURIComponent(targetUserId)) : '';
+        const res = await apiFetch('/api/admin' + q);
         const data = await res.json();
+        if (data.error) {
+          document.getElementById('content').innerHTML = '加载失败：' + escapeHtml(data.error);
+          return;
+        }
         render(data);
       } catch(e) {
-        document.getElementById('content').innerHTML = '加载失败，请确保VPN开启且Worker正常';
+        if (e.message !== 'unauthorized') {
+          document.getElementById('content').innerHTML = '加载失败，请确保网络正常';
+        }
       }
     }
 
@@ -201,12 +264,13 @@
       return html;
     }
 
-    // ===== 项目 → 文件 → 函数 三层折叠 =====
     function renderProjectsTree(projects, codeIndex) {
       const projectsArr = projects || [];
       const ciArr = codeIndex || [];
       if (projectsArr.length === 0) {
-        return '<div class="empty">暂无项目，点击右上角「+ 新增项目」</div>';
+        return viewingOther
+          ? '<div class="empty">该用户暂无项目</div>'
+          : '<div class="empty">暂无项目，点击右上角「+ 新增项目」</div>';
       }
 
       const ciByProject = {};
@@ -234,12 +298,12 @@
             ${p.aliases ? `<span class="tag">${escapeHtml(p.aliases)}</span>` : ''}
             <span class="file-cell">${escapeHtml(p.repo_full_name || '未配置仓库')}</span>
             <span class="muted">${fileCount} 文件 · ${cis.length} 索引${p.last_synced_at ? ' · 上次同步 ' + escapeHtml((p.last_synced_at||'').slice(0,16)) : ''}</span>
-            <span class="project-actions">
+            ${viewingOther ? '' : `<span class="project-actions">
               <button class="small" data-action="sync-project" data-project-id="${p.id}">🔄 同步</button>
               <button class="small secondary" data-action="summarize-files" data-project-id="${p.id}">✨ 文件摘要</button>
               <button class="small secondary" data-action="edit-project" data-project-id="${p.id}">编辑</button>
               <button class="small danger" data-action="delete-project" data-project-id="${p.id}">删除</button>
-            </span>
+            </span>`}
           </div>
           ${pCollapsed ? '' : `<div class="project-content">${Object.entries(byFile).map(([filePath, group]) => {
             const fileCI = group.file;
@@ -252,18 +316,18 @@
                 <span class="file-cell">📄 ${escapeHtml(filePath)}</span>
                 <span class="muted">${funcs.length} 函数</span>
                 <span class="brief-cell${fileCI && fileCI.brief ? '' : ' empty'}">${fileCI && fileCI.brief ? escapeHtml(fileCI.brief) : '(无摘要)'}</span>
-                <span class="project-actions">
+                ${viewingOther ? '' : `<span class="project-actions">
                   ${fileCI ? `<button class="small" data-action="summarize-ci" data-ci-id="${fileCI.id}">✨ 摘要</button>` : ''}
-                </span>
+                </span>`}
               </div>
               ${fCollapsed ? '' : `<div class="file-content">${funcs.map(f => `
                 <div class="func-item">
                   <span class="tag">${escapeHtml(f.function_name)}</span>
                   <span class="brief-cell${f.brief ? '' : ' empty'}">${f.brief ? escapeHtml(f.brief) : '(无摘要)'}</span>
-                  <span class="func-actions">
+                  ${viewingOther ? '' : `<span class="func-actions">
                     <button class="small" data-action="summarize-ci" data-ci-id="${f.id}">✨ 摘要</button>
                     <button class="small danger" data-action="delete-ci" data-ci-id="${f.id}">删除</button>
-                  </span>
+                  </span>`}
                 </div>`).join('')}</div>`}
             </div>`;
           }).join('')}</div>`}
@@ -272,7 +336,6 @@
       return html;
     }
 
-    // ===== Bug 列表 =====
     function renderBugLogs(bugLogs, projects) {
       const bugs = bugLogs || [];
       const projMap = {};
@@ -290,15 +353,14 @@
           ${b.file_path ? `<span class="file-cell">${escapeHtml(b.file_path)}${b.function_name ? ':' + escapeHtml(b.function_name) : ''}</span>` : ''}
           <span class="bug-issue">${escapeHtml(b.issue)}${relatedInfo}</span>
           <span class="badge ${badgeClass}">${escapeHtml(b.result || '待验证')}</span>
-          <span class="bug-actions">
+          ${viewingOther ? '' : `<span class="bug-actions">
             <button class="small secondary" data-action="edit-bug" data-bug-id="${b.id}">编辑</button>
             <button class="small danger" data-action="delete-bug" data-bug-id="${b.id}">删除</button>
-          </span>
+          </span>`}
         </div>`;
       }).join('');
     }
 
-    // ===== 模态框 =====
     function openModal(html) {
       document.getElementById('modal-content').innerHTML = html;
       document.getElementById('modal-overlay').classList.add('show');
@@ -332,10 +394,16 @@
         for (const [k, v] of fd.entries()) body[k] = v;
         if (!body.id) delete body.id; else body.id = +body.id;
         try {
-          const res = await fetch(API_BASE + '/api/projects/save', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify(body) });
+          const res = await apiFetch('/api/projects/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          });
           const data = await res.json();
           if (data.success) { closeModal(); loadData(); } else alert('保存失败：' + (data.error || '未知错误'));
-        } catch(e) { alert('网络错误'); }
+        } catch(e) {
+          if (e.message !== 'unauthorized') alert('网络错误');
+        }
       };
     }
 
@@ -367,27 +435,42 @@
         if (body.project_id) body.project_id = +body.project_id; else body.project_id = null;
         if (body.related_bug_id) body.related_bug_id = +body.related_bug_id; else body.related_bug_id = null;
         try {
-          const res = await fetch(API_BASE + '/api/bug-logs/save', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify(body) });
+          const res = await apiFetch('/api/bug-logs/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          });
           const data = await res.json();
           if (data.success) { closeModal(); loadData(); } else alert('保存失败：' + (data.error || '未知错误'));
-        } catch(e) { alert('网络错误'); }
+        } catch(e) {
+          if (e.message !== 'unauthorized') alert('网络错误');
+        }
       };
     }
 
-    // ===== 操作函数 =====
     async function deleteProject(id) {
       if (!confirm('确定删除这个项目？关联的代码索引和 Bug 记录也会一起删掉。')) return;
       try {
-        const res = await fetch(API_BASE + '/api/projects/delete', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ id }) });
+        const res = await apiFetch('/api/projects/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id })
+        });
         const data = await res.json();
         if (data.success) loadData(); else alert('删除失败：' + (data.error || '未知错误'));
-      } catch(e) { alert('网络错误'); }
+      } catch(e) {
+        if (e.message !== 'unauthorized') alert('网络错误');
+      }
     }
 
     async function syncProject(id, btn) {
       btn.disabled = true; const orig = btn.textContent; btn.textContent = '同步中...';
       try {
-        const res = await fetch(API_BASE + '/api/projects/sync', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ project_id: id }) });
+        const res = await apiFetch('/api/projects/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ project_id: id })
+        });
         const data = await res.json();
         if (data.success) {
           let msg = `同步完成：新增 ${data.added}，更新 ${data.updated}，跳过 ${data.skipped}`;
@@ -395,38 +478,57 @@
           if (data.errors?.length) msg += `\n错误 ${data.errors.length} 个：\n` + data.errors.slice(0, 3).join('\n');
           alert(msg); loadData();
         } else { alert('同步失败：' + (data.error || '未知错误')); btn.disabled = false; btn.textContent = orig; }
-      } catch(e) { alert('网络错误'); btn.disabled = false; btn.textContent = orig; }
+      } catch(e) {
+        if (e.message !== 'unauthorized') { alert('网络错误'); btn.disabled = false; btn.textContent = orig; }
+      }
     }
 
     async function summarizeOne(id, btn) {
       btn.disabled = true; const orig = btn.textContent; btn.textContent = '生成中...';
       try {
-        const res = await fetch(API_BASE + '/api/code-index/summarize', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ id }) });
+        const res = await apiFetch('/api/code-index/summarize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id })
+        });
         const data = await res.json();
         if (data.success) loadData();
         else { alert('生成失败：' + (data.error || '未知错误')); btn.disabled = false; btn.textContent = orig; }
-      } catch(e) { alert('网络错误'); btn.disabled = false; btn.textContent = orig; }
+      } catch(e) {
+        if (e.message !== 'unauthorized') { alert('网络错误'); btn.disabled = false; btn.textContent = orig; }
+      }
     }
 
     async function deleteCodeIndex(id) {
       if (!confirm('确定删除这条代码索引？')) return;
       try {
-        const res = await fetch(API_BASE + '/api/admin/delete', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ table: 'code_index', id }) });
+        const res = await apiFetch('/api/admin/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ table: 'code_index', id, target_user_id: targetUserId })
+        });
         const data = await res.json();
         if (data.success) loadData(); else alert('删除失败：' + (data.error || '未知错误'));
-      } catch(e) { alert('网络错误'); }
+      } catch(e) {
+        if (e.message !== 'unauthorized') alert('网络错误');
+      }
     }
 
     async function deleteBug(id) {
       if (!confirm('确定删除这条 Bug 记录？')) return;
       try {
-        const res = await fetch(API_BASE + '/api/bug-logs/delete', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ id }) });
+        const res = await apiFetch('/api/bug-logs/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id })
+        });
         const data = await res.json();
         if (data.success) loadData(); else alert('删除失败：' + (data.error || '未知错误'));
-      } catch(e) { alert('网络错误'); }
+      } catch(e) {
+        if (e.message !== 'unauthorized') alert('网络错误');
+      }
     }
 
-    // 生成该项目的文件级摘要（只补 brief 为空的文件级）
     async function summarizeProjectFiles(projectId) {
       const cis = (currentData?.code_index || []).filter(
         ci => ci.project_id === projectId && ci.function_name === null && (!ci.brief || ci.brief === '')
@@ -436,16 +538,22 @@
       let ok = 0, fail = 0;
       for (const ci of cis) {
         try {
-          const res = await fetch(API_BASE + '/api/code-index/summarize', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ id: ci.id }) });
+          const res = await apiFetch('/api/code-index/summarize', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: ci.id })
+          });
           const data = await res.json();
           if (data.success) ok++; else fail++;
-        } catch(e) { fail++; }
+        } catch(e) {
+          if (e.message === 'unauthorized') return;
+          fail++;
+        }
       }
       alert(`文件级摘要生成完成：成功 ${ok}，失败 ${fail}`);
       loadData();
     }
 
-    // ===== 事件委托 =====
     document.addEventListener('click', async (e) => {
       const action = e.target.dataset?.action;
       if (!action) return;
@@ -469,7 +577,7 @@
 
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
 
-    // ===== 对话记录（原样保留） =====
+    // ===== 对话记录 =====
     function renderChatHistory(chatHistory) {
       if (!chatHistory || chatHistory.length === 0) return `<div class="section"><h2>💬 对话记录 (0)</h2><div class="empty">暂无对话记录</div></div>`;
       const sessionsMap = {};
@@ -608,7 +716,6 @@
     function fallbackCopyChat(text) { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch(e) {} document.body.removeChild(ta); }
     function showChatToast(msg) { const t = document.getElementById('chat-toast'); if (!t) return; t.textContent = msg; t.classList.add('show'); clearTimeout(t._timer); t._timer = setTimeout(() => t.classList.remove('show'), 1800); }
 
-    // ===== 主渲染 =====
     function render(data) {
       currentData = data;
       let html = '';
@@ -626,19 +733,16 @@
       ];
       tables.forEach(t => { html += renderTable(t.title, data[t.name], t.cols, t.name); });
 
-      // 项目与代码
       html += `<div class="section">
-        <h2>📁 项目与代码 <button class="small" data-action="new-project">+ 新增项目</button></h2>
+        <h2>📁 项目与代码 ${viewingOther ? '' : '<button class="small" data-action="new-project">+ 新增项目</button>'}</h2>
         ${renderProjectsTree(data.projects, data.code_index)}
       </div>`;
 
-      // Bug 记录
       html += `<div class="section">
-        <h2>🐛 Bug / 修改记录 (${(data.project_bug_logs || []).length}) <button class="small" data-action="new-bug">+ 新增记录</button></h2>
+        <h2>🐛 Bug / 修改记录 (${(data.project_bug_logs || []).length}) ${viewingOther ? '' : '<button class="small" data-action="new-bug">+ 新增记录</button>'}</h2>
         ${renderBugLogs(data.project_bug_logs, data.projects)}
       </div>`;
 
-      // 对话记录
       html += renderChatHistory(data.chat_history);
 
       document.getElementById('content').innerHTML = html;
@@ -649,10 +753,16 @@
           const row = btn.closest('tr'); const cells = row.querySelectorAll('td[contenteditable="true"]');
           const updateData = {}; cells.forEach(cell => { updateData[cell.dataset.col] = cell.innerText.trim(); });
           try {
-            const res = await fetch(API_BASE + '/api/admin/update', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ table, id, data: updateData }) });
+            const res = await apiFetch('/api/admin/update', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ table, id, data: updateData, target_user_id: targetUserId })
+            });
             const result = await res.json();
             if (result.success) alert('更新成功'); else alert('更新失败：' + (result.error || '未知错误'));
-          } catch(e) { alert('网络错误'); }
+          } catch(e) {
+            if (e.message !== 'unauthorized') alert('网络错误');
+          }
         });
       });
       document.querySelectorAll('.delete-btn').forEach(btn => {
@@ -660,10 +770,16 @@
           if (!confirm('确定要删除这条记录吗？此操作不可恢复。')) return;
           const id = btn.dataset.id; const table = btn.dataset.table;
           try {
-            const res = await fetch(API_BASE + '/api/admin/delete', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ table, id }) });
+            const res = await apiFetch('/api/admin/delete', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ table, id, target_user_id: targetUserId })
+            });
             const result = await res.json();
             if (result.success) { alert('删除成功'); loadData(); } else alert('删除失败：' + (result.error || '未知错误'));
-          } catch(e) { alert('网络错误'); }
+          } catch(e) {
+            if (e.message !== 'unauthorized') alert('网络错误');
+          }
         });
       });
 
