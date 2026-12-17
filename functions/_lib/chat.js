@@ -4,6 +4,7 @@ import {
   patchRepoFile, writeRepoFileRaw, mergeDraftToMain, deleteDraftBranch
 } from './github.js';
 import { buildKnownRelationsText, buildBugAskText, storeExtractedMemory } from './memory.js';
+import { getAiToolsForUser, runToolCall, getToolPrompt } from './tools/registry.js';
 
 export function compressToolHistory(messages, maxTotalChars = 60000) {
   const toolIndices = [];
@@ -175,6 +176,7 @@ export async function handleChat(request, env, userId, waitUntil) {
 
   const bugAskText = isOwner ? await buildBugAskText(env, userId) : '';
   const repo = env.GITHUB_REPO || 'Mker233587/memory-ai';
+  const toolPrompt = getToolPrompt();
 
   const bjNow = new Date(Date.now() + 8 * 3600 * 1000);
   const bjIso = bjNow.toISOString();
@@ -198,7 +200,7 @@ export async function handleChat(request, env, userId, waitUntil) {
 3. 改完后把草稿分支名和预览地址（https://<分支名斜杠换横杠>.memory-ai.pages.dev）告诉用户，提醒等约 1 分钟；让用户打开预览验证，不要自动合并。
 4. 只有用户明确说"合并/可以了/发布"才调用 merge_draft_branch；用户说"回退/取消/不要了"则调用 delete_draft_branch。
 ` : `
-当前账号为家庭普通账号：只进行日常对话、联网查询与记忆管理，不提供代码仓库读写能力。
+当前账号为家庭普通账号：可使用日常对话、联网查询、家庭小工具（如胎动记录）与记忆管理，不提供代码仓库读写能力。
 `;
 
   const webSearchPrompt = `
@@ -217,11 +219,25 @@ ${snippetsText || '暂无'}
 
 最近对话（短时记忆）：
 ${shortTerm || '暂无'}
-${projectsListText}${personalityText}${bugAskText}${webSearchPrompt}${repoPrompt}
+${projectsListText}${personalityText}${bugAskText}${webSearchPrompt}${toolPrompt}${repoPrompt}
 请基于以上所有记忆和个性化要求回答用户问题。`;
 
   const tools = [
-    { type: 'function', function: { name: 'web_search', description: '联网搜索实时信息、新闻、天气或不确定的外部知识，返回标题、链接和摘要。', parameters: { type: 'object', properties: { query: { type: 'string', description: '搜索关键词' } }, required: ['query'] } } },
+    {
+      type: 'function',
+      function: {
+        name: 'web_search',
+        description: '联网搜索实时信息、新闻、天气或不确定的外部知识，返回标题、链接和摘要。',
+        parameters: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: '搜索关键词' }
+          },
+          required: ['query']
+        }
+      }
+    },
+    ...getAiToolsForUser(userId),
     ...(isOwner ? [
       { type: 'function', function: { name: 'list_repo_files', description: '列出 GitHub 仓库指定目录下的文件和文件夹', parameters: { type: 'object', properties: { path: { type: 'string' }, repo: { type: 'string' }, branch: { type: 'string' } } } } },
       { type: 'function', function: { name: 'read_repo_file', description: '读取 GitHub 仓库中指定文件的内容。大文件可传 start_line/end_line 按行读取。', parameters: { type: 'object', properties: { path: { type: 'string' }, repo: { type: 'string' }, branch: { type: 'string' }, start_line: { type: 'number' }, end_line: { type: 'number' } }, required: ['path'] } } },
@@ -247,10 +263,13 @@ ${projectsListText}${personalityText}${bugAskText}${webSearchPrompt}${repoPrompt
         model: 'deepseek-chat',
         messages,
         temperature: 0.7,
-        max_tokens: 2000,
-        tools,
-        tool_choice: 'auto'
+        max_tokens: 2000
       };
+      if (tools.length > 0) {
+        reqBody.tools = tools;
+        reqBody.tool_choice = 'auto';
+      }
+
       const res = await fetch('https://api.deepseek.com/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.DEEPSEEK_API_KEY}` },
@@ -269,47 +288,75 @@ ${projectsListText}${personalityText}${bugAskText}${webSearchPrompt}${repoPrompt
         reply = '调用 AI 失败：' + (data.error?.message || (`HTTP ${res.status}: ${rawText.slice(0, 200)}`));
         break;
       }
-      const msg = data.choices?.[0]?.message;
+
+      const choice0 = data.choices?.[0];
+      const finishReason = choice0?.finish_reason;
+      const msg = choice0?.message;
+
       if (!msg) {
         console.error('DeepSeek 无 choices:', JSON.stringify(data).slice(0, 500));
         reply = `AI 未返回有效回复（HTTP ${res.status}，无 choices）：${JSON.stringify(data).slice(0, 300)}`;
         break;
       }
+
+      if (finishReason === 'length') {
+        reply = 'AI 输出达到单次上限被截断，已立即停止重试。请把本次修改/生成拆小后重试（例如只改一个函数或一小段，不要一次性生成整段大文件）。';
+        break;
+      }
+
       if (msg.tool_calls && msg.tool_calls.length > 0) {
         messages.push({ role: 'assistant', content: msg.content || null, tool_calls: msg.tool_calls });
+        let abortToolLoop = false;
+
         for (const tc of msg.tool_calls) {
-          let args = {};
-          try { args = JSON.parse(tc.function.arguments || '{}'); } catch(e) {}
+          let args;
+          try {
+            args = JSON.parse(tc.function.arguments || '{}');
+          } catch (e) {
+            reply = 'AI 生成的工具参数不完整（通常因输出超长被截断），已立即停止重试。请缩小单次任务范围后重试。';
+            abortToolLoop = true;
+            break;
+          }
+
           let toolResult = '';
           try {
             if (tc.function.name === 'web_search') {
               toolResult = await webSearch(env, args.query || '');
-            } else if (!isOwner) {
-              toolResult = '无权限：仅管理员账号可访问代码仓库';
             } else {
-              const repoName = args.repo || env.GITHUB_REPO || 'Mker233587/memory-ai';
-              if (tc.function.name === 'list_repo_files') toolResult = await listRepoFiles(env, args.path || '', args.repo, args.branch);
-              else if (tc.function.name === 'read_repo_file') toolResult = await readRepoFileRange(env, args.path || '', args.repo, args.branch, args.start_line, args.end_line);
-              else if (tc.function.name === 'read_repo_function') toolResult = await readRepoFunction(env, args.path, args.function_name, args.repo, args.branch);
-              else if (tc.function.name === 'search_repo_code') toolResult = await searchRepoCode(env, args.query, args.repo, args.branch);
-              else if (tc.function.name === 'patch_repo_file') toolResult = JSON.stringify(await patchRepoFile(env, repoName, args.path, args.old_str, args.new_str, args.branch, args.message));
-              else if (tc.function.name === 'write_repo_file') toolResult = JSON.stringify(await writeRepoFileRaw(env, repoName, args.path, args.content, args.branch, args.message));
-              else if (tc.function.name === 'merge_draft_branch') toolResult = JSON.stringify(await mergeDraftToMain(env, repoName, args.branch, args.title, args.body));
-              else if (tc.function.name === 'delete_draft_branch') toolResult = JSON.stringify(await deleteDraftBranch(env, repoName, args.branch));
-              else toolResult = '未知工具: ' + tc.function.name;
+              const regResult = await runToolCall(tc.function.name, args, env, userId);
+              if (regResult !== null) {
+                toolResult = regResult;
+              } else if (!isOwner) {
+                toolResult = '无权限：仅管理员账号可访问代码仓库';
+              } else {
+                const repoName = args.repo || env.GITHUB_REPO || 'Mker233587/memory-ai';
+                if (tc.function.name === 'list_repo_files') toolResult = await listRepoFiles(env, args.path || '', args.repo, args.branch);
+                else if (tc.function.name === 'read_repo_file') toolResult = await readRepoFileRange(env, args.path || '', args.repo, args.branch, args.start_line, args.end_line);
+                else if (tc.function.name === 'read_repo_function') toolResult = await readRepoFunction(env, args.path, args.function_name, args.repo, args.branch);
+                else if (tc.function.name === 'search_repo_code') toolResult = await searchRepoCode(env, args.query, args.repo, args.branch);
+                else if (tc.function.name === 'patch_repo_file') toolResult = JSON.stringify(await patchRepoFile(env, repoName, args.path, args.old_str, args.new_str, args.branch, args.message));
+                else if (tc.function.name === 'write_repo_file') toolResult = JSON.stringify(await writeRepoFileRaw(env, repoName, args.path, args.content, args.branch, args.message));
+                else if (tc.function.name === 'merge_draft_branch') toolResult = JSON.stringify(await mergeDraftToMain(env, repoName, args.branch, args.title, args.body));
+                else if (tc.function.name === 'delete_draft_branch') toolResult = JSON.stringify(await deleteDraftBranch(env, repoName, args.branch));
+                else toolResult = '未知工具: ' + tc.function.name;
+              }
             }
           } catch(e) {
             toolResult = '工具执行失败: ' + (e.message || e);
           }
+
           lastToolInfo = `${tc.function.name}: ${String(toolResult).slice(0, 300)}`;
           messages.push({ role: 'tool', tool_call_id: tc.id, content: toolResult });
         }
+
+        if (abortToolLoop) break;
       } else {
         const text = (msg.content || '').trim();
-        reply = text || `AI 返回空内容（finish_reason: ${data.choices?.[0]?.finish_reason || '未知'}）`;
+        reply = text || `AI 返回空内容（finish_reason: ${finishReason || '未知'}）`;
         break;
       }
     }
+
     if (!reply) {
       reply = `AI 连续调用工具超过 10 轮仍未生成最终回复。最后工具结果：${lastToolInfo || '无'}`;
     }
