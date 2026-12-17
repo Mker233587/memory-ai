@@ -181,14 +181,12 @@ export async function onRequest(context) {
   }
 
   if (url.pathname === '/api/chat/history' && request.method === 'GET') {
-    const sid = url.searchParams.get('sessionId') || '';
     const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit') || '10', 10) || 10, 1), 50);
     const offset = Math.max(parseInt(url.searchParams.get('offset') || '0', 10) || 0, 0);
-    if (!sid) return json({ messages: [], hasMore: false }, 200);
     try {
       const rows = (await env.DB.prepare(
-        'SELECT id, role, content, created_at FROM chat_history WHERE user_id = ? AND session_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?'
-      ).bind(userId, sid, limit + 1, offset).all()).results;
+        'SELECT id, role, content, created_at FROM chat_history WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?'
+      ).bind(userId, limit + 1, offset).all()).results;
       const hasMore = rows.length > limit;
       const messages = rows.slice(0, limit).reverse();
       return json({ messages, hasMore }, 200);
