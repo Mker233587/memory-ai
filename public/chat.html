@@ -79,7 +79,10 @@
         });
         const d = await res.json();
         const msgs = d.messages || [];
-        for (const msg of msgs) prepend(msg.content, msg.role === 'user' ? 'user' : 'assistant');
+        for (let i = msgs.length - 1; i >= 0; i--) {
+          const msg = msgs[i];
+          prepend(msg.content, msg.role === 'user' ? 'user' : 'assistant');
+        }
         historyOffset += msgs.length;
         // 插入后补偿滚动位置，保持视觉不跳
         c.scrollTop = prevTop + (c.scrollHeight - prevHeight);
