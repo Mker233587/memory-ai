@@ -153,6 +153,7 @@ ${shortTerm || '暂无'}
 ${projectsListText}${personalityText}${bugAskText}
 你还可以使用工具实时读取用户的 GitHub 代码仓库（默认 ${repo}）。若已知项目列表里给了具体仓库，优先读对应项目。当用户询问项目代码、文件内容、某个功能/函数的实现，或让你分析/改进代码时，请先用 list_repo_files 查看文件结构，再用 read_repo_file 读取相关文件，不要凭空猜测代码。若与代码无关，不要调用工具。
 工具使用指引：
+- 工具调用要克制：先规划再读，不要反复读同一个大文件；如果 10 轮内无法完成，直接说明卡在哪一步和需要用户补充什么。
 - 读整个文件用 read_repo_file；大文件（>30KB）用 start_line/end_line 分段读；
 - 已知函数名时优先 read_repo_function（只返回函数体，省上下文）；
 - 不知道代码在哪时先 search_repo_code 定位，再 read_repo_function 或 read_repo_file 精读。
@@ -234,7 +235,7 @@ ${projectsListText}${personalityText}${bugAskText}
       }
     }
     if (!reply) {
-      reply = `AI 连续调用工具超过 6 轮仍未生成最终回复。最后工具结果：${lastToolInfo || '无'}`;
+      reply = `AI 连续调用工具超过 10 轮仍未生成最终回复。最后工具结果：${lastToolInfo || '无'}`;
     }
   } catch(e) {
     console.error('DeepSeek调用失败:', e.message);
