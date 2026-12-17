@@ -117,7 +117,7 @@ export async function searchRepoCode(env, query, repoOverride, branchOverride) {
 
   const results = [];
   const q = query.toLowerCase();
-  for (const fp of candidateFiles) {
+  for (const fp of candidateFiles.slice(0, 3)) {
     try {
       const data = await githubFetch(env, repo, '/contents/' + fp.split('/').map(encodeURIComponent).join('/'), branch);
       if (Array.isArray(data)) continue;
