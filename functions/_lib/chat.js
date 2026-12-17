@@ -30,6 +30,7 @@ export async function handleChat(request, env, userId, waitUntil) {
   const { message, conversationId, sessionId } = body;
   if (!message) return json({ error: '缺少 message' }, 400);
 
+  const isOwner = Number(userId) === 1;
   const sid = sessionId || Date.now().toString();
   await env.DB.prepare('INSERT INTO chat_history (user_id, session_id, role, content) VALUES (?,?,?,?)').bind(userId, sid, 'user', message).run();
 
@@ -109,10 +110,9 @@ export async function handleChat(request, env, userId, waitUntil) {
     });
   }
 
-  const bugAskText = await buildBugAskText(env, userId);
+  const bugAskText = isOwner ? await buildBugAskText(env, userId) : '';
   const repo = env.GITHUB_REPO || 'Mker233587/memory-ai';
 
-  // 当前北京时间（UTC+8）：日期 + 星期 + 时段词，不精确到秒
   const bjNow = new Date(Date.now() + 8 * 3600 * 1000);
   const bjIso = bjNow.toISOString();
   const bjDate = bjIso.slice(0, 10);
@@ -122,16 +122,7 @@ export async function handleChat(request, env, userId, waitUntil) {
     : bjHour < 14 ? '中午' : bjHour < 18 ? '下午' : bjHour < 22 ? '晚上' : '深夜';
   const timeText = `当前时间：${bjDate}（北京时间，星期${bjWeekday}，${bjPeriod}）`;
 
-  const systemPrompt = `你是用户的私人 AI 助理。${timeText}
-以下是用户的长时记忆：
-${factsText || '暂无'}
-
-相关历史记忆（语义检索）：
-${snippetsText || '暂无'}
-
-最近对话（短时记忆）：
-${shortTerm || '暂无'}
-${projectsListText}${personalityText}${bugAskText}
+  const repoPrompt = isOwner ? `
 你还可以使用工具实时读取用户的 GitHub 代码仓库（默认 ${repo}）。若已知项目列表里给了具体仓库，优先读对应项目。当用户询问项目代码、文件内容、某个功能/函数的实现，或让你分析/改进代码时，请先用 list_repo_files 查看文件结构，再用 read_repo_file 读取相关文件，不要凭空猜测代码。若与代码无关，不要调用工具。
 工具使用指引：
 - 工具调用要克制：先规划再读，不要反复读同一个大文件；如果 10 轮内无法完成，直接说明卡在哪一步和需要用户补充什么。
@@ -143,10 +134,23 @@ ${projectsListText}${personalityText}${bugAskText}
 2. 大文件（>30KB）不要用 write_repo_file 全量覆盖；先 read_repo_file 按行查看，再用 patch_repo_file 局部替换。
 3. 改完后把草稿分支名和预览地址（https://<分支名斜杠换横杠>.memory-ai.pages.dev）告诉用户，提醒等约 1 分钟；让用户打开预览验证，不要自动合并。
 4. 只有用户明确说"合并/可以了/发布"才调用 merge_draft_branch；用户说"回退/取消/不要了"则调用 delete_draft_branch。
+` : `
+当前账号为家庭普通账号：只进行日常对话与记忆管理，不提供代码仓库读写能力。
+`;
 
+  const systemPrompt = `你是用户的私人 AI 助理。${timeText}
+以下是用户的长时记忆：
+${factsText || '暂无'}
+
+相关历史记忆（语义检索）：
+${snippetsText || '暂无'}
+
+最近对话（短时记忆）：
+${shortTerm || '暂无'}
+${projectsListText}${personalityText}${bugAskText}${repoPrompt}
 请基于以上所有记忆和个性化要求回答用户问题。`;
 
-  const tools = [
+  const tools = isOwner ? [
     { type: 'function', function: { name: 'list_repo_files', description: '列出 GitHub 仓库指定目录下的文件和文件夹', parameters: { type: 'object', properties: { path: { type: 'string' }, repo: { type: 'string' }, branch: { type: 'string' } } } } },
     { type: 'function', function: { name: 'read_repo_file', description: '读取 GitHub 仓库中指定文件的内容。大文件可传 start_line/end_line 按行读取。', parameters: { type: 'object', properties: { path: { type: 'string' }, repo: { type: 'string' }, branch: { type: 'string' }, start_line: { type: 'number' }, end_line: { type: 'number' } }, required: ['path'] } } },
     { type: 'function', function: { name: 'read_repo_function', description: '读取仓库中某个函数的完整代码（只返回该函数体，适合大文件）。', parameters: { type: 'object', properties: { path: { type: 'string' }, function_name: { type: 'string' }, repo: { type: 'string' }, branch: { type: 'string' } }, required: ['path', 'function_name'] } } },
@@ -155,7 +159,7 @@ ${projectsListText}${personalityText}${bugAskText}
     { type: 'function', function: { name: 'write_repo_file', description: '把完整内容写入草稿分支的文件（适合新建文件或小文件；大文件请用 patch_repo_file）。', parameters: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' }, branch: { type: 'string' }, message: { type: 'string' }, repo: { type: 'string' } }, required: ['path', 'content'] } } },
     { type: 'function', function: { name: 'merge_draft_branch', description: '用户明确同意合并后，将草稿分支通过 PR 合并到 main。', parameters: { type: 'object', properties: { branch: { type: 'string' }, title: { type: 'string' }, body: { type: 'string' }, repo: { type: 'string' } }, required: ['branch'] } } },
     { type: 'function', function: { name: 'delete_draft_branch', description: '用户要求回退/放弃时，删除草稿分支（不影响 main）。', parameters: { type: 'object', properties: { branch: { type: 'string' }, repo: { type: 'string' } }, required: ['branch'] } } }
-  ];
+  ] : [];
 
   const messages = [{ role: 'system', content: systemPrompt }, { role: 'user', content: message }];
   let reply = '';
@@ -163,9 +167,20 @@ ${projectsListText}${personalityText}${bugAskText}
   try {
     for (let i = 0; i < 10; i++) {
       compressToolHistory(messages);
+      const reqBody = {
+        model: 'deepseek-chat',
+        messages,
+        temperature: 0.7,
+        max_tokens: 2000
+      };
+      if (isOwner && tools.length > 0) {
+        reqBody.tools = tools;
+        reqBody.tool_choice = 'auto';
+      }
       const res = await fetch('https://api.deepseek.com/v1/chat/completions', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.DEEPSEEK_API_KEY}` },
-        body: JSON.stringify({ model: 'deepseek-chat', messages, temperature: 0.7, max_tokens: 2000, tools, tool_choice: 'auto' })
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.DEEPSEEK_API_KEY}` },
+        body: JSON.stringify(reqBody)
       });
       const rawText = await res.text();
       let data;
@@ -193,16 +208,20 @@ ${projectsListText}${personalityText}${bugAskText}
           try { args = JSON.parse(tc.function.arguments || '{}'); } catch(e) {}
           let toolResult = '';
           try {
-            const repoName = args.repo || env.GITHUB_REPO || 'Mker233587/memory-ai';
-            if (tc.function.name === 'list_repo_files') toolResult = await listRepoFiles(env, args.path || '', args.repo, args.branch);
-            else if (tc.function.name === 'read_repo_file') toolResult = await readRepoFileRange(env, args.path || '', args.repo, args.branch, args.start_line, args.end_line);
-            else if (tc.function.name === 'read_repo_function') toolResult = await readRepoFunction(env, args.path, args.function_name, args.repo, args.branch);
-            else if (tc.function.name === 'search_repo_code') toolResult = await searchRepoCode(env, args.query, args.repo, args.branch);
-            else if (tc.function.name === 'patch_repo_file') toolResult = JSON.stringify(await patchRepoFile(env, repoName, args.path, args.old_str, args.new_str, args.branch, args.message));
-            else if (tc.function.name === 'write_repo_file') toolResult = JSON.stringify(await writeRepoFileRaw(env, repoName, args.path, args.content, args.branch, args.message));
-            else if (tc.function.name === 'merge_draft_branch') toolResult = JSON.stringify(await mergeDraftToMain(env, repoName, args.branch, args.title, args.body));
-            else if (tc.function.name === 'delete_draft_branch') toolResult = JSON.stringify(await deleteDraftBranch(env, repoName, args.branch));
-            else toolResult = '未知工具: ' + tc.function.name;
+            if (!isOwner) {
+              toolResult = '无权限：仅管理员账号可访问代码仓库';
+            } else {
+              const repoName = args.repo || env.GITHUB_REPO || 'Mker233587/memory-ai';
+              if (tc.function.name === 'list_repo_files') toolResult = await listRepoFiles(env, args.path || '', args.repo, args.branch);
+              else if (tc.function.name === 'read_repo_file') toolResult = await readRepoFileRange(env, args.path || '', args.repo, args.branch, args.start_line, args.end_line);
+              else if (tc.function.name === 'read_repo_function') toolResult = await readRepoFunction(env, args.path, args.function_name, args.repo, args.branch);
+              else if (tc.function.name === 'search_repo_code') toolResult = await searchRepoCode(env, args.query, args.repo, args.branch);
+              else if (tc.function.name === 'patch_repo_file') toolResult = JSON.stringify(await patchRepoFile(env, repoName, args.path, args.old_str, args.new_str, args.branch, args.message));
+              else if (tc.function.name === 'write_repo_file') toolResult = JSON.stringify(await writeRepoFileRaw(env, repoName, args.path, args.content, args.branch, args.message));
+              else if (tc.function.name === 'merge_draft_branch') toolResult = JSON.stringify(await mergeDraftToMain(env, repoName, args.branch, args.title, args.body));
+              else if (tc.function.name === 'delete_draft_branch') toolResult = JSON.stringify(await deleteDraftBranch(env, repoName, args.branch));
+              else toolResult = '未知工具: ' + tc.function.name;
+            }
           } catch(e) {
             toolResult = '工具执行失败: ' + (e.message || e);
           }
