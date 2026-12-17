@@ -20,6 +20,8 @@
     .user { align-self: flex-end; background: #2563eb; color: #fff; }
     .assistant { align-self: flex-start; background: #334155; }
     .loading { align-self: flex-start; color: #94a3b8; font-style: italic; }
+    .msg-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .msg-actions button { background: #1e293b; color: #cbd5e1; border: 1px solid #475569; border-radius: 8px; padding: 3px 7px; font-size: 11px; cursor: pointer; }
     .input-area { display: flex; flex-direction: column; padding: 10px 12px; background: #1e293b; border-top: 1px solid #334155; gap: 8px; }
     .input-main { display: flex; align-items: flex-end; }
     .input-main textarea { flex: 1; padding: 12px 16px; border-radius: 20px; border: none; background: #0f172a; color: #f8fafc; font-size: 1rem; outline: none; resize: none; line-height: 1.4; max-height: 160px; font-family: inherit; }
@@ -62,36 +64,18 @@
     const API_BASE = '';
     const token = localStorage.getItem('token');
     if (!token) location.href = 'login.html';
+    let lastUserText = '';
 
-    function getUserId(t) {
-      try { return JSON.parse(atob(t.split('.')[1])).userId; } catch (e) { return null; }
-    }
-    const currentUserId = getUserId(token);
-    if (Number(currentUserId) === 1) {
-      document.getElementById('manageBtn').style.display = 'inline-block';
-    }
+    function getUserId(t) { try { return JSON.parse(atob(t.split('.')[1])).userId; } catch (e) { return null; } }
+    if (Number(getUserId(token)) === 1) document.getElementById('manageBtn').style.display = 'inline-block';
 
-    function toLoginExpired() {
-      localStorage.removeItem('token');
-      location.href = 'login.html?expired=1';
-    }
-
-    function check401(res) {
-      if (res.status === 401) {
-        toLoginExpired();
-        return true;
-      }
-      return false;
-    }
+    function toLoginExpired() { localStorage.removeItem('token'); location.href = 'login.html?expired=1'; }
+    function check401(res) { if (res.status === 401) { toLoginExpired(); return true; } return false; }
+    function logout() { localStorage.removeItem('token'); location.href = 'login.html'; }
 
     let cId = null;
     let sessionId = localStorage.getItem('sessionId');
     if (!sessionId) { sessionId = Date.now().toString(); localStorage.setItem('sessionId', sessionId); }
-
-    function logout() {
-      localStorage.removeItem('token');
-      location.href = 'login.html';
-    }
 
     const c = document.getElementById('c');
     const m = document.getElementById('m');
@@ -103,10 +87,41 @@
     const cameraInput = document.getElementById('cameraInput');
     const attachmentBar = document.getElementById('attachmentBar');
 
-    function add(text, role) {
+    async function recordStyle(type, aiReply, userReply) {
+      try {
+        await fetch(API_BASE + '/api/style/sample', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({
+            type,
+            user_input: lastUserText,
+            ai_reply: aiReply || '',
+            user_reply: userReply || '',
+            note: type === 'good' ? '点赞' : type === 'bad' ? '点踩' : ''
+          })
+        });
+      } catch (e) {}
+    }
+
+    function attachStyleActions(div, text) {
+      if (!div.classList.contains('assistant')) return;
+      const bar = document.createElement('div');
+      bar.className = 'msg-actions';
+      bar.innerHTML = '<button data-act="edit">✏️ 改成我想要的说法</button><button data-act="good">👍</button><button data-act="bad">👎</button>';
+      bar.querySelector('[data-act="edit"]').onclick = () => {
+        const v = prompt('改成你想要的说法：', text);
+        if (v && v.trim()) { recordStyle('edit', text, v.trim()); bar.querySelector('[data-act="edit"]').textContent = '已记录改写'; }
+      };
+      bar.querySelector('[data-act="good"]').onclick = () => { recordStyle('good', text, ''); bar.querySelector('[data-act="good"]').textContent = '已赞'; };
+      bar.querySelector('[data-act="bad"]').onclick = () => { recordStyle('bad', text, ''); bar.querySelector('[data-act="bad"]').textContent = '已踩'; };
+      div.appendChild(bar);
+    }
+
+    function add(text, role, withActions = true) {
       const div = document.createElement('div');
       div.className = 'message ' + role;
       div.textContent = text;
+      if (role === 'assistant' && withActions) attachStyleActions(div, text);
       c.appendChild(div);
       c.scrollTop = c.scrollHeight;
     }
@@ -115,6 +130,7 @@
       const div = document.createElement('div');
       div.className = 'message ' + role;
       div.textContent = text;
+      if (role === 'assistant') attachStyleActions(div, text);
       c.insertBefore(div, moreBtn.nextSibling);
     }
 
@@ -123,27 +139,21 @@
     moreBtn.style.cssText = 'align-self:center;background:#1e293b;border:1px solid #334155;color:#94a3b8;padding:6px 14px;border-radius:10px;font-size:0.85rem;cursor:pointer;flex-shrink:0;';
     c.appendChild(moreBtn);
 
-    let historyOffset = 0;
-    let historyLoading = false;
-    let historyDone = false;
+    let historyOffset = 0, historyLoading = false, historyDone = false;
 
     async function loadHistory() {
       if (historyLoading || historyDone) return;
       historyLoading = true;
       moreBtn.textContent = '加载中...';
       moreBtn.disabled = true;
-      const prevHeight = c.scrollHeight;
-      const prevTop = c.scrollTop;
+      const prevHeight = c.scrollHeight, prevTop = c.scrollTop;
       try {
-        const res = await fetch(API_BASE + '/api/chat/history?limit=10&offset=' + historyOffset, {
-          headers: { Authorization: 'Bearer ' + token }
-        });
+        const res = await fetch(API_BASE + '/api/chat/history?limit=10&offset=' + historyOffset, { headers: { Authorization: 'Bearer ' + token } });
         if (check401(res)) return;
         const d = await res.json();
         const msgs = d.messages || [];
         for (let i = msgs.length - 1; i >= 0; i--) {
-          const msg = msgs[i];
-          prepend(msg.content, msg.role === 'user' ? 'user' : 'assistant');
+          prepend(msgs[i].content, msgs[i].role === 'user' ? 'user' : 'assistant');
         }
         historyOffset += msgs.length;
         c.scrollTop = prevTop + (c.scrollHeight - prevHeight);
@@ -162,12 +172,11 @@
       }
       historyLoading = false;
     }
-
     moreBtn.onclick = loadHistory;
     loadHistory();
 
-    // ===== 附件 =====
     let pendingAttachments = [];
+    function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
     function renderAttachmentBar() {
       if (pendingAttachments.length === 0) {
@@ -177,104 +186,51 @@
       }
       attachmentBar.style.display = 'flex';
       attachmentBar.innerHTML = pendingAttachments.map(a => {
-        const label = a.status === 'loading'
-          ? `⏳ ${escapeHtml(a.filename)} 解析中...`
-          : a.status === 'error'
-            ? `❌ ${escapeHtml(a.filename)}（${escapeHtml(a.error || '失败')}）`
-            : `📄 ${escapeHtml(a.filename)}（${a.text.length} 字${a.truncated ? '，已截断' : ''}）`;
-        return `<span class="attachment-chip ${a.status === 'error' ? 'error' : ''}" title="${escapeHtml(a.error || '')}">${label}<button onclick="removeAttachment('${a.id}')" title="移除">✕</button></span>`;
+        const label = a.status === 'loading' ? `⏳ ${escapeHtml(a.filename)} 解析中...`
+          : a.status === 'error' ? `❌ ${escapeHtml(a.filename)}（${escapeHtml(a.error || '失败')}）`
+          : `📄 ${escapeHtml(a.filename)}（${a.text.length} 字${a.truncated ? '，已截断' : ''}）`;
+        return `<span class="attachment-chip ${a.status === 'error' ? 'error' : ''}">${label}<button onclick="removeAttachment('${a.id}')">✕</button></span>`;
       }).join('');
     }
-
-    function removeAttachment(id) {
-      pendingAttachments = pendingAttachments.filter(a => String(a.id) !== String(id));
-      renderAttachmentBar();
-    }
-
-    function escapeHtml(s) {
-      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    }
+    function removeAttachment(id) { pendingAttachments = pendingAttachments.filter(a => String(a.id) !== String(id)); renderAttachmentBar(); }
 
     async function handleFile(file) {
       if (!file) return;
-      if (file.size > 8 * 1024 * 1024) {
-        alert('文件超过 8MB 限制');
-        return;
-      }
-      const item = {
-        id: Date.now() + '_' + Math.random().toString(16).slice(2),
-        filename: file.name || 'file',
-        status: 'loading',
-        text: '',
-        error: '',
-        truncated: false
-      };
+      if (file.size > 8 * 1024 * 1024) { alert('文件超过 8MB 限制'); return; }
+      const item = { id: Date.now() + '_' + Math.random().toString(16).slice(2), filename: file.name || 'file', status: 'loading', text: '', error: '', truncated: false };
       pendingAttachments.push(item);
       renderAttachmentBar();
       try {
         const fd = new FormData();
         fd.append('file', file);
-        const res = await fetch(API_BASE + '/api/attachment/parse', {
-          method: 'POST',
-          headers: { Authorization: 'Bearer ' + token },
-          body: fd
-        });
+        const res = await fetch(API_BASE + '/api/attachment/parse', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fd });
         if (check401(res)) return;
         const d = await res.json().catch(() => ({}));
         if (!res.ok || d.error) throw new Error(d.error || ('HTTP ' + res.status));
         item.text = d.text || '';
         item.truncated = !!d.truncated;
-        item.status = 'done';
-        if (!item.text) {
-          item.status = 'error';
-          item.error = '未解析到文本';
-        }
-      } catch (e) {
-        item.status = 'error';
-        item.error = e.message || '解析失败';
-      }
+        item.status = item.text ? 'done' : 'error';
+        if (!item.text) item.error = '未解析到文本';
+      } catch (e) { item.status = 'error'; item.error = e.message || '解析失败'; }
       renderAttachmentBar();
     }
 
     fileBtn.onclick = () => fileInput.click();
-    fileInput.onchange = async () => {
-      const f = fileInput.files && fileInput.files[0];
-      fileInput.value = '';
-      if (f) await handleFile(f);
-    };
-
+    fileInput.onchange = async () => { const f = fileInput.files && fileInput.files[0]; fileInput.value = ''; if (f) await handleFile(f); };
     cameraBtn.onclick = () => cameraInput.click();
-    cameraInput.onchange = async () => {
-      const f = cameraInput.files && cameraInput.files[0];
-      cameraInput.value = '';
-      if (f) await handleFile(f);
-    };
+    cameraInput.onchange = async () => { const f = cameraInput.files && cameraInput.files[0]; cameraInput.value = ''; if (f) await handleFile(f); };
 
-    // ===== 语音 =====
-    let mediaRecorder = null;
-    let recordingChunks = [];
-    let isRecording = false;
-    let recordTimer = null;
-
+    let mediaRecorder = null, recordingChunks = [], isRecording = false, recordTimer = null;
     async function toggleMic() {
-      if (isRecording) {
-        stopRecording();
-        return;
-      }
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
-        alert('当前浏览器不支持录音');
-        return;
-      }
+      if (isRecording) { stopRecording(); return; }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { alert('当前浏览器不支持录音'); return; }
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
         const mimeType = types.find(t => MediaRecorder.isTypeSupported(t));
-        const options = mimeType ? { mimeType } : undefined;
-        mediaRecorder = new MediaRecorder(stream, options);
+        mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
         recordingChunks = [];
-        mediaRecorder.ondataavailable = e => {
-          if (e.data && e.data.size > 0) recordingChunks.push(e.data);
-        };
+        mediaRecorder.ondataavailable = e => { if (e.data && e.data.size > 0) recordingChunks.push(e.data); };
         mediaRecorder.onstop = async () => {
           clearTimeout(recordTimer);
           stream.getTracks().forEach(t => t.stop());
@@ -282,8 +238,7 @@
           micBtn.textContent = '⏳ 识别中';
           micBtn.disabled = true;
           const blob = new Blob(recordingChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
-          recordingChunks = [];
-          mediaRecorder = null;
+          recordingChunks = []; mediaRecorder = null;
           await uploadAudio(blob);
         };
         mediaRecorder.start();
@@ -291,126 +246,54 @@
         micBtn.textContent = '⏹ 停止';
         micBtn.classList.add('recording');
         recordTimer = setTimeout(() => { if (isRecording) stopRecording(); }, 60000);
-      } catch (e) {
-        alert('无法开始录音：' + (e.message || e));
-        micBtn.textContent = '🎤 语音';
-        micBtn.classList.remove('recording');
-        isRecording = false;
-      }
+      } catch (e) { alert('无法开始录音：' + (e.message || e)); micBtn.textContent = '🎤 语音'; micBtn.classList.remove('recording'); isRecording = false; }
     }
-
-    function stopRecording() {
-      if (!mediaRecorder || !isRecording) return;
-      isRecording = false;
-      try { mediaRecorder.stop(); } catch (e) {
-        micBtn.textContent = '🎤 语音';
-        micBtn.classList.remove('recording');
-        micBtn.disabled = false;
-      }
-    }
-
+    function stopRecording() { if (!mediaRecorder || !isRecording) return; isRecording = false; try { mediaRecorder.stop(); } catch (e) { micBtn.textContent = '🎤 语音'; micBtn.classList.remove('recording'); micBtn.disabled = false; } }
     async function uploadAudio(blob) {
       try {
-        if (!blob || blob.size === 0) {
-          alert('没有录到声音');
-          return;
-        }
-        const fd = new FormData();
-        fd.append('audio', blob, 'voice.webm');
-        const res = await fetch(API_BASE + '/api/asr', {
-          method: 'POST',
-          headers: { Authorization: 'Bearer ' + token },
-          body: fd
-        });
+        if (!blob || blob.size === 0) { alert('没有录到声音'); return; }
+        const fd = new FormData(); fd.append('audio', blob, 'voice.webm');
+        const res = await fetch(API_BASE + '/api/asr', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fd });
         if (check401(res)) return;
         const d = await res.json().catch(() => ({}));
         if (!res.ok || d.error) throw new Error(d.error || ('HTTP ' + res.status));
         const txt = (d.text || '').trim();
-        if (txt) {
-          m.value = m.value ? (m.value.trim() + ' ' + txt) : txt;
-          m.dispatchEvent(new Event('input'));
-          m.focus();
-        } else {
-          alert('没有识别到语音内容');
-        }
-      } catch (e) {
-        alert('语音识别失败：' + (e.message || e));
-      } finally {
-        micBtn.disabled = false;
-        micBtn.textContent = '🎤 语音';
-        micBtn.classList.remove('recording');
-      }
+        if (txt) { m.value = m.value ? (m.value.trim() + ' ' + txt) : txt; m.dispatchEvent(new Event('input')); m.focus(); } else alert('没有识别到语音内容');
+      } catch (e) { alert('语音识别失败：' + (e.message || e)); }
+      finally { micBtn.disabled = false; micBtn.textContent = '🎤 语音'; micBtn.classList.remove('recording'); }
     }
-
     micBtn.onclick = toggleMic;
 
-    // ===== 发送 =====
     b.onclick = async () => {
-      if (pendingAttachments.some(a => a.status === 'loading')) {
-        alert('附件还在解析中，请稍等');
-        return;
-      }
+      if (pendingAttachments.some(a => a.status === 'loading')) { alert('附件还在解析中，请稍等'); return; }
       const readyAttachments = pendingAttachments.filter(a => a.status === 'done' && a.text);
       const t = m.value.trim();
       if (!t && readyAttachments.length === 0) return;
-
+      lastUserText = t;
       const attachNames = readyAttachments.map(a => a.filename).join(', ');
-      const displayText = t
-        ? (attachNames ? `${t}\n[附件: ${attachNames}]` : t)
-        : `[附件: ${attachNames}]`;
-
+      const displayText = t ? (attachNames ? `${t}\n[附件: ${attachNames}]` : t) : `[附件: ${attachNames}]`;
       add(displayText, 'user');
-      m.value = '';
-      m.style.height = 'auto';
-      pendingAttachments = [];
-      renderAttachmentBar();
+      m.value = ''; m.style.height = 'auto';
+      pendingAttachments = []; renderAttachmentBar();
 
-      const l = document.createElement('div');
-      l.className = 'loading';
-      l.textContent = '思考中...';
-      c.appendChild(l);
-      c.scrollTop = c.scrollHeight;
-
+      const l = document.createElement('div'); l.className = 'loading'; l.textContent = '思考中...'; c.appendChild(l); c.scrollTop = c.scrollHeight;
       try {
         const res = await fetch(API_BASE + '/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-          body: JSON.stringify({
-            message: t || '请分析附件内容',
-            conversationId: cId,
-            sessionId,
-            attachments: readyAttachments.map(a => ({ filename: a.filename, text: a.text }))
-          })
+          body: JSON.stringify({ message: t || '请分析附件内容', conversationId: cId, sessionId, attachments: readyAttachments.map(a => ({ filename: a.filename, text: a.text })) })
         });
         if (check401(res)) { l.remove(); return; }
-        let d = {};
-        try { d = await res.json(); } catch (e) { d = { reply: '返回不是 JSON（HTTP ' + res.status + '）' }; }
+        let d = {}; try { d = await res.json(); } catch (e) { d = { reply: '返回不是 JSON（HTTP ' + res.status + '）' }; }
         l.remove();
-        if (d.reply) {
-          add(d.reply, 'assistant');
-          if (d.conversationId) cId = d.conversationId;
-        } else if (d.error) {
-          add('出错：' + d.error, 'assistant');
-        } else {
-          add('出错（HTTP ' + res.status + '）', 'assistant');
-        }
-      } catch(e) {
-        l.remove();
-        add('网络错误', 'assistant');
-      }
+        if (d.reply) { add(d.reply, 'assistant'); if (d.conversationId) cId = d.conversationId; }
+        else if (d.error) add('出错：' + d.error, 'assistant');
+        else add('出错（HTTP ' + res.status + '）', 'assistant');
+      } catch(e) { l.remove(); add('网络错误', 'assistant'); }
     };
 
-    m.onkeydown = e => {
-      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-        e.preventDefault();
-        b.click();
-      }
-    };
-
-    m.addEventListener('input', () => {
-      m.style.height = 'auto';
-      m.style.height = Math.min(m.scrollHeight, 160) + 'px';
-    });
+    m.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); b.click(); } };
+    m.addEventListener('input', () => { m.style.height = 'auto'; m.style.height = Math.min(m.scrollHeight, 160) + 'px'; });
   </script>
 </body>
 </html>
