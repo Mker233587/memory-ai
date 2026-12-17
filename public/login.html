@@ -6,55 +6,89 @@
   <title>登录 - 记忆助理</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: -apple-system, sans-serif; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; align-items: center; height: 100vh; flex-direction: column; }
-    .card { background: #1e293b; padding: 30px; border-radius: 12px; width: 90%; max-width: 400px; }
+    body { font-family: -apple-system, sans-serif; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; align-items: center; min-height: 100vh; flex-direction: column; padding: 16px; }
+    .card { background: #1e293b; padding: 30px; border-radius: 12px; width: 100%; max-width: 400px; }
     h2 { text-align: center; margin-bottom: 20px; }
     input { width: 100%; padding: 12px; margin-bottom: 12px; border: none; border-radius: 8px; background: #334155; color: #fff; font-size: 1rem; }
     button { width: 100%; padding: 12px; background: #2563eb; color: #fff; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer; }
     .link { text-align: center; margin-top: 12px; color: #94a3b8; }
     .link a { color: #60a5fa; text-decoration: none; }
+    .notice { display: none; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 0.85rem; line-height: 1.4; }
+    .notice.show { display: block; }
+    .notice.warn { background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.4); color: #fcd34d; }
+    .notice.expired { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); color: #fca5a5; }
   </style>
 </head>
 <body>
   <div class="card">
     <h2>🧠 记忆助理</h2>
+    <div class="notice" id="notice"></div>
     <input type="text" id="username" placeholder="用户名" autocomplete="off">
     <input type="password" id="password" placeholder="密码">
     <button onclick="login()">登录</button>
-    <button onclick="register()" style="background:none;border:none;color:#60a5fa;text-decoration:underline;font-size:0.9rem;cursor:pointer;">注册新账号</button>
+    <button onclick="register()" style="background:none;border:none;color:#60a5fa;text-decoration:underline;font-size:0.9rem;cursor:pointer;margin-top:6px;">注册新账号</button>
   </div>
   <script>
-    // 将这里的URL改为你的Worker地址（或使用自定义域名）
     const API_BASE = '';
+    const params = new URLSearchParams(location.search);
+    const inviteToken = params.get('invite') || '';
+    const isExpired = params.get('expired') === '1';
+
+    const noticeEl = document.getElementById('notice');
+    if (inviteToken) {
+      noticeEl.className = 'notice warn show';
+      noticeEl.textContent = '你正在通过邀请链接注册。填写用户名和密码后点击“注册新账号”。该链接使用一次后即失效。';
+    } else if (isExpired) {
+      noticeEl.className = 'notice expired show';
+      noticeEl.textContent = '登录已过期，请重新登录。';
+    }
+
     async function login() {
       const u = document.getElementById('username').value.trim();
       const p = document.getElementById('password').value.trim();
       if (!u || !p) return alert('请填写完整');
-      const res = await fetch(API_BASE + '/api/auth', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'login', username: u, password: p })
-      });
-      const d = await res.json();
-      if (d.token) {
-        localStorage.setItem('token', d.token);
-        location.href = 'chat.html';
-      } else alert(d.error);
+      try {
+        const res = await fetch(API_BASE + '/api/auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'login', username: u, password: p })
+        });
+        const d = await res.json().catch(() => ({}));
+        if (d.token) {
+          localStorage.setItem('token', d.token);
+          location.href = 'chat.html';
+        } else {
+          alert(d.error || ('登录失败 HTTP ' + res.status));
+        }
+      } catch (e) {
+        alert('网络错误');
+      }
     }
+
     async function register() {
+      if (!inviteToken) {
+        alert('请通过管理员提供的邀请链接注册');
+        return;
+      }
       const u = document.getElementById('username').value.trim();
       const p = document.getElementById('password').value.trim();
       if (!u || !p) return alert('请填写完整');
-      const res = await fetch(API_BASE + '/api/auth', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'register', username: u, password: p })
-      });
-      const d = await res.json();
-      if (d.token) {
-        localStorage.setItem('token', d.token);
-        location.href = 'chat.html';
-      } else alert(d.error);
+      try {
+        const res = await fetch(API_BASE + '/api/auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'register', username: u, password: p, inviteToken })
+        });
+        const d = await res.json().catch(() => ({}));
+        if (d.token) {
+          localStorage.setItem('token', d.token);
+          location.href = 'chat.html';
+        } else {
+          alert(d.error || ('注册失败 HTTP ' + res.status));
+        }
+      } catch (e) {
+        alert('网络错误');
+      }
     }
   </script>
 </body>
