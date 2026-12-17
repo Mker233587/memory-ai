@@ -131,7 +131,18 @@ export async function handleChat(request, env, userId, waitUntil) {
   const bugAskText = await buildBugAskText(env, userId);
   const repo = env.GITHUB_REPO || 'Mker233587/memory-ai';
 
-  const systemPrompt = `你是用户的私人 AI 助理。以下是用户的长时记忆：
+  // 当前北京时间（UTC+8）：日期 + 星期 + 时段词，不精确到秒
+  const bjNow = new Date(Date.now() + 8 * 3600 * 1000);
+  const bjIso = bjNow.toISOString();
+  const bjDate = bjIso.slice(0, 10);
+  const bjHour = bjNow.getUTCHours();
+  const bjWeekday = '日一二三四五六'[bjNow.getUTCDay()];
+  const bjPeriod = bjHour < 6 ? '凌晨' : bjHour < 9 ? '早上' : bjHour < 12 ? '上午'
+    : bjHour < 14 ? '中午' : bjHour < 18 ? '下午' : bjHour < 22 ? '晚上' : '深夜';
+  const timeText = `当前时间：${bjDate}（北京时间，星期${bjWeekday}，${bjPeriod}）`;
+
+  const systemPrompt = `你是用户的私人 AI 助理。${timeText}
+以下是用户的长时记忆：
 ${factsText || '暂无'}
 
 相关历史记忆（语义检索）：
