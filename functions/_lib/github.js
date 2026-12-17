@@ -136,47 +136,30 @@ export async function searchRepoCode(env, query, repoOverride, branchOverride) {
   return `搜索 "${query}" 命中 ${results.length} 处（文件:行号: 内容）：\n` + results.join('\n');
 }
 
-export function normalizeDraftBranch(branch) {
-  if (!branch) return 'ai/draft-' + Date.now();
-  let b = branch.trim();
-  if (!b.startsWith('ai/')) b = 'ai/' + b;
-  return b;
-}
-
-export function draftPreviewUrl(branch) {
-  const slug = branch.toLowerCase().replace(/\//g, '-').replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-');
-  return `https://${slug}.memory-ai.pages.dev`;
-}
-
-export async function ensureDraftBranch(env, repo, branch) {
-  try {
-    await githubApi(env, 'GET', repo, `/git/ref/heads/${branch}`);
-    return;
-  } catch (e) {}
-  const mainRef = await githubApi(env, 'GET', repo, '/git/ref/heads/main');
-  await githubApi(env, 'POST', repo, '/git/refs', {
-    ref: 'refs/heads/' + branch,
-    sha: mainRef.object.sha
-  });
+export function draftPreviewUrl() {
+  return 'https://memory-ai.pages.dev';
 }
 
 export async function writeRepoFileRaw(env, repo, filePath, content, branch, message) {
-  const b = normalizeDraftBranch(branch);
-  await ensureDraftBranch(env, repo, b);
   const cleanPath = filePath.replace(/^\/+/, '');
   let existingSha = null;
   try {
-    const existing = await githubApi(env, 'GET', repo, `/contents/${cleanPath.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(b)}`);
+    const existing = await githubApi(env, 'GET', repo, `/contents/${cleanPath.split('/').map(encodeURIComponent).join('/')}?ref=main`);
     if (existing && existing.sha) existingSha = existing.sha;
   } catch (e) {}
   const b64 = btoa(unescape(encodeURIComponent(content)));
-  const body = { message: message || 'ai update ' + cleanPath, content: b64, branch: b };
+  const body = { message: message || ('update ' + cleanPath), content: b64, branch: 'main' };
   if (existingSha) body.sha = existingSha;
   await githubApi(env, 'PUT', repo, `/contents/${cleanPath.split('/').map(encodeURIComponent).join('/')}`, body);
-  return { path: cleanPath, branch: b, previewUrl: draftPreviewUrl(b), previewNote: 'Cloudflare Pages 约 1 分钟后生成预览，若 404 请稍等再刷新' };
+  return {
+    path: cleanPath,
+    branch: 'main',
+    url: 'https://memory-ai.pages.dev',
+    note: '已直接写入 main；Cloudflare Pages 约 1 分钟后自动部署，请刷新正式地址验证'
+  };
 }
 
-export async function readRepoFileFull(env, repo, filePath, branch) {
+export async function readRepoFileFull(env, repo, filePath, branch = 'main') {
   const cleanPath = filePath.replace(/^\/+/, '');
   const data = await githubApi(env, 'GET', repo, `/contents/${cleanPath.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(branch || 'main')}`);
   if (Array.isArray(data)) throw new Error(cleanPath + ' 是目录');
@@ -185,45 +168,19 @@ export async function readRepoFileFull(env, repo, filePath, branch) {
 }
 
 export async function patchRepoFile(env, repo, filePath, oldStr, newStr, branch, message) {
-  const b = normalizeDraftBranch(branch);
-  await ensureDraftBranch(env, repo, b);
-  let baseContent;
-  try {
-    const draftFile = await readRepoFileFull(env, repo, filePath, b);
-    baseContent = draftFile.content;
-  } catch (e) {
-    const mainFile = await readRepoFileFull(env, repo, filePath, 'main');
-    baseContent = mainFile.content;
-  }
+  const mainFile = await readRepoFileFull(env, repo, filePath, 'main');
+  const baseContent = mainFile.content;
   const idx = baseContent.indexOf(oldStr);
   if (idx === -1) throw new Error('未找到 old_str，请先读取文件确认原文（注意空格/换行）');
   if (baseContent.indexOf(oldStr, idx + 1) !== -1) throw new Error('old_str 匹配到多处，请提供更长的上下文确保唯一');
   const updated = baseContent.slice(0, idx) + newStr + baseContent.slice(idx + oldStr.length);
-  return await writeRepoFileRaw(env, repo, filePath, updated, b, message || 'ai patch ' + filePath);
+  return await writeRepoFileRaw(env, repo, filePath, updated, 'main', message || ('patch ' + filePath));
 }
 
-export async function deleteDraftBranch(env, repo, branch) {
-  const b = normalizeDraftBranch(branch);
-  await githubApi(env, 'DELETE', repo, `/git/refs/heads/${b}`);
-  return { branch: b, deleted: true };
+export async function deleteDraftBranch() {
+  throw new Error('已取消草稿分支机制，请直接修改 main');
 }
 
-export async function mergeDraftToMain(env, repo, branch, title, bodyText) {
-  const b = normalizeDraftBranch(branch);
-  let pr = null;
-  try {
-    pr = await githubApi(env, 'POST', repo, '/pulls', {
-      title: title || ('AI 修改: ' + b),
-      head: b,
-      base: 'main',
-      body: bodyText || '由 AI 在草稿分支修改，用户确认后合并。'
-    });
-  } catch (e) {
-    const owner = repo.split('/')[0];
-    const list = await githubApi(env, 'GET', repo, `/pulls?state=open&head=${encodeURIComponent(owner + ':' + b)}`);
-    if (list && list.length > 0) pr = list[0];
-    else throw e;
-  }
-  await githubApi(env, 'PUT', repo, `/pulls/${pr.number}/merge`, { merge_method: 'squash' });
-  return { merged: true, pr: pr.number, branch: b, url: pr.html_url };
+export async function mergeDraftToMain() {
+  throw new Error('已取消草稿分支/PR 机制，修改已直接写入 main');
 }
