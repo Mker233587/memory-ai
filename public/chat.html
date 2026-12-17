@@ -74,8 +74,8 @@
     function logout() { localStorage.removeItem('token'); location.href = 'login.html'; }
 
     let cId = null;
-    let sessionId = localStorage.getItem('sessionId');
-    if (!sessionId) { sessionId = Date.now().toString(); localStorage.setItem('sessionId', sessionId); }
+    let sessionId = Date.now().toString();
+    localStorage.setItem('sessionId', sessionId);
 
     const c = document.getElementById('c');
     const m = document.getElementById('m');
