@@ -234,7 +234,7 @@ ${projectsListText}${personalityText}${bugAskText}
       }
     }
     if (!reply) {
-      reply = `AI 连续调用工具超过 6 轮仍未生成最终回复。最后工具结果：${lastToolInfo || '无'}`;
+      reply = `AI 连续调用工具超过 10 轮仍未生成最终回复。最后工具结果：${lastToolInfo || '无'}`;
     }
   } catch(e) {
     console.error('DeepSeek调用失败:', e.message);
