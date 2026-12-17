@@ -4,6 +4,7 @@ import { handleChat } from './_lib/chat.js';
 import { handleManage } from './_lib/manage.js';
 import { handleMedia } from './_lib/media.js';
 import { handleToolsApi } from './_lib/tools/registry.js';
+import { handleGrowthApi } from './_lib/growth.js';
 
 export async function onRequest(context) {
   const { request, env, waitUntil } = context;
@@ -48,6 +49,14 @@ export async function onRequest(context) {
         "UPDATE invite_tokens SET status = 'used', used_at = CURRENT_TIMESTAMP, used_by_user_id = ? WHERE id = ?"
       ).bind(newUserId, invite.id).run();
 
+      if (invite.note) {
+        try {
+          await env.DB.prepare(
+            "INSERT INTO family_profiles (user_id, relation, display_name, ai_call_name, is_shared) VALUES (?,?,?,?,1)"
+          ).bind(newUserId, invite.note, username, username).run();
+        } catch (e) {}
+      }
+
       return json({ token: await createToken(newUserId, env.JWT_SECRET) });
     }
 
@@ -66,6 +75,12 @@ export async function onRequest(context) {
   if (!userId) return new Response('Unauthorized', { status: 401 });
 
   const isOwner = Number(userId) === 1;
+
+  if (url.pathname === '/api/style/sample' ||
+      url.pathname.startsWith('/api/manage/family') ||
+      url.pathname.startsWith('/api/manage/style')) {
+    return handleGrowthApi(request, env, userId, url);
+  }
 
   if (url.pathname.startsWith('/api/manage/')) {
     return handleManage(request, env, userId);
@@ -161,7 +176,7 @@ export async function onRequest(context) {
   }
 
   if (url.pathname === '/api/projects/save' && request.method === 'POST') {
-    if (!isOwner) return json({ error: '无权限：仅管理员可操作项目' }, 403);
+    if (!isOwner) return json({ error: '无权限' }, 403);
     const body = await request.json();
     const { id, name, aliases, repo_full_name, repo_branch, root_path, description, tech_stack, status, notes } = body;
     if (!name) return json({ error: '缺少 name' }, 400);
@@ -179,7 +194,7 @@ export async function onRequest(context) {
   }
 
   if (url.pathname === '/api/projects/delete' && request.method === 'POST') {
-    if (!isOwner) return json({ error: '无权限：仅管理员可操作项目' }, 403);
+    if (!isOwner) return json({ error: '无权限' }, 403);
     const body = await request.json();
     const { id } = body;
     if (!id) return json({ error: '缺少 id' }, 400);
@@ -192,7 +207,7 @@ export async function onRequest(context) {
   }
 
   if (url.pathname === '/api/projects/sync' && request.method === 'POST') {
-    if (!isOwner) return json({ error: '无权限：仅管理员可同步代码仓库' }, 403);
+    if (!isOwner) return json({ error: '无权限' }, 403);
     const body = await request.json();
     const { project_id } = body;
     if (!project_id) return json({ error: '缺少 project_id' }, 400);
@@ -201,7 +216,7 @@ export async function onRequest(context) {
   }
 
   if (url.pathname === '/api/code-index/summarize' && request.method === 'POST') {
-    if (!isOwner) return json({ error: '无权限：仅管理员可操作代码索引' }, 403);
+    if (!isOwner) return json({ error: '无权限' }, 403);
     const body = await request.json();
     const { id } = body;
     if (!id) return json({ error: '缺少 id' }, 400);
@@ -210,7 +225,7 @@ export async function onRequest(context) {
   }
 
   if (url.pathname === '/api/code-index/summarize-batch' && request.method === 'POST') {
-    if (!isOwner) return json({ error: '无权限：仅管理员可操作代码索引' }, 403);
+    if (!isOwner) return json({ error: '无权限' }, 403);
     const body = await request.json();
     const { project_id, file_path, limit } = body;
     try { return json({ success: true, ...(await summarizeBatch(env, userId, project_id, file_path, Math.min(limit || 5, 10))) }); }
@@ -218,7 +233,7 @@ export async function onRequest(context) {
   }
 
   if (url.pathname === '/api/bug-logs/save' && request.method === 'POST') {
-    if (!isOwner) return json({ error: '无权限：仅管理员可操作修改记录' }, 403);
+    if (!isOwner) return json({ error: '无权限' }, 403);
     const body = await request.json();
     const { id, project_id, file_path, function_name, issue, cause, solution, result, commit_ref, tags, related_bug_id } = body;
     if (!issue) return json({ error: '缺少 issue' }, 400);
@@ -236,7 +251,7 @@ export async function onRequest(context) {
   }
 
   if (url.pathname === '/api/bug-logs/delete' && request.method === 'POST') {
-    if (!isOwner) return json({ error: '无权限：仅管理员可操作修改记录' }, 403);
+    if (!isOwner) return json({ error: '无权限' }, 403);
     const body = await request.json();
     const { id } = body;
     if (!id) return json({ error: '缺少 id' }, 400);
