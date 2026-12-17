@@ -8,8 +8,12 @@
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: -apple-system, sans-serif; background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
-    .header { background: #1e293b; padding: 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
+    .header { background: #1e293b; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; gap: 8px; }
     .header h3 { font-size: 1.2rem; }
+    .header-actions { display: flex; gap: 8px; align-items: center; }
+    .header button { border: none; color: #fff; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; }
+    .btn-manage { background: #0ea5e9; }
+    .btn-logout { background: #ef4444; }
     .chat-container { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
     .message { max-width: 85%; padding: 12px 16px; border-radius: 18px; line-height: 1.5; font-size: 0.95rem; word-wrap: break-word; white-space: pre-wrap; }
     .user { align-self: flex-end; background: #2563eb; color: #fff; }
@@ -23,7 +27,10 @@
 <body>
   <div class="header">
     <h3>🧠 记忆助理</h3>
-    <button onclick="logout()" style="background:#ef4444;border:none;color:#fff;padding:6px 12px;border-radius:8px;cursor:pointer;">退出</button>
+    <div class="header-actions">
+      <button id="manageBtn" class="btn-manage" style="display:none;" onclick="location.href='manage.html'">管理台</button>
+      <button class="btn-logout" onclick="logout()">退出</button>
+    </div>
   </div>
   <div class="chat-container" id="c"></div>
   <div class="input-area">
@@ -34,11 +41,40 @@
     const API_BASE = '';
     const token = localStorage.getItem('token');
     if (!token) location.href = 'login.html';
+
+    function getUserId(t) {
+      try { return JSON.parse(atob(t.split('.')[1])).userId; } catch (e) { return null; }
+    }
+    const currentUserId = getUserId(token);
+    if (Number(currentUserId) === 1) {
+      document.getElementById('manageBtn').style.display = 'inline-block';
+    }
+
+    function toLoginExpired() {
+      localStorage.removeItem('token');
+      location.href = 'login.html?expired=1';
+    }
+
+    function check401(res) {
+      if (res.status === 401) {
+        toLoginExpired();
+        return true;
+      }
+      return false;
+    }
+
     let cId = null;
     let sessionId = localStorage.getItem('sessionId');
     if (!sessionId) { sessionId = Date.now().toString(); localStorage.setItem('sessionId', sessionId); }
 
-    function logout() { localStorage.clear(); location.href = 'login.html'; }
+    function logout() {
+      localStorage.removeItem('token');
+      location.href = 'login.html';
+    }
+
+    const c = document.getElementById('c');
+    const m = document.getElementById('m');
+    const b = document.getElementById('b');
 
     function add(text, role) {
       const div = document.createElement('div');
@@ -48,7 +84,6 @@
       c.scrollTop = c.scrollHeight;
     }
 
-    // 在消息区顶部插入一条（不改变当前滚动位置）
     function prepend(text, role) {
       const div = document.createElement('div');
       div.className = 'message ' + role;
@@ -56,7 +91,6 @@
       c.insertBefore(div, moreBtn.nextSibling);
     }
 
-    // ===== 历史消息分页 =====
     const moreBtn = document.createElement('button');
     moreBtn.textContent = '显示更多';
     moreBtn.style.cssText = 'align-self:center;background:#1e293b;border:1px solid #334155;color:#94a3b8;padding:6px 14px;border-radius:10px;font-size:0.85rem;cursor:pointer;flex-shrink:0;';
@@ -74,9 +108,10 @@
       const prevHeight = c.scrollHeight;
       const prevTop = c.scrollTop;
       try {
-        const res = await fetch(API_BASE + '/api/chat/history?sessionId=' + encodeURIComponent(sessionId) + '&limit=10&offset=' + historyOffset, {
+        const res = await fetch(API_BASE + '/api/chat/history?limit=10&offset=' + historyOffset, {
           headers: { Authorization: 'Bearer ' + token }
         });
+        if (check401(res)) return;
         const d = await res.json();
         const msgs = d.messages || [];
         for (let i = msgs.length - 1; i >= 0; i--) {
@@ -84,7 +119,6 @@
           prepend(msg.content, msg.role === 'user' ? 'user' : 'assistant');
         }
         historyOffset += msgs.length;
-        // 插入后补偿滚动位置，保持视觉不跳
         c.scrollTop = prevTop + (c.scrollHeight - prevHeight);
         if (d.hasMore === false) {
           historyDone = true;
@@ -122,19 +156,24 @@
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
           body: JSON.stringify({ message: t, conversationId: cId, sessionId })
         });
-        const d = await res.json();
+        if (check401(res)) { l.remove(); return; }
+        let d = {};
+        try { d = await res.json(); } catch (e) { d = { reply: '返回不是 JSON（HTTP ' + res.status + '）' }; }
         l.remove();
         if (d.reply) {
           add(d.reply, 'assistant');
           if (d.conversationId) cId = d.conversationId;
-        } else add('出错', 'assistant');
+        } else if (d.error) {
+          add('出错：' + d.error, 'assistant');
+        } else {
+          add('出错（HTTP ' + res.status + '）', 'assistant');
+        }
       } catch(e) {
         l.remove();
         add('网络错误', 'assistant');
       }
     };
 
-    // Enter 发送，Shift+Enter 换行；中文输入法组合期间的回车不发送
     m.onkeydown = e => {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
@@ -142,7 +181,6 @@
       }
     };
 
-    // 输入时自动增高（最高 160px 后滚动）
     m.addEventListener('input', () => {
       m.style.height = 'auto';
       m.style.height = Math.min(m.scrollHeight, 160) + 'px';
