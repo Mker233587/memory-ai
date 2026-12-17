@@ -46,7 +46,7 @@ export async function handleChat(request, env, userId, waitUntil) {
       env.DB.prepare(`SELECT name,type,detail FROM assets WHERE user_id = ? AND (instr(name, ?) > 0 OR instr(detail, ?) > 0) LIMIT 5`).bind(userId, message, message),
       env.DB.prepare(`SELECT project_id,file_path,function_name,brief,tags FROM code_index WHERE user_id = ? AND (instr(file_path, ?) > 0 OR instr(function_name, ?) > 0 OR instr(brief, ?) > 0 OR instr(tags, ?) > 0) LIMIT 5`).bind(userId, message, message, message, message),
       env.DB.prepare(`SELECT r.id, r.relation, r.reverse_relation, r.notes, a.name AS a_name, b.name AS b_name FROM person_relations r LEFT JOIN persons a ON a.id = r.person_a_id LEFT JOIN persons b ON b.id = r.person_b_id WHERE r.user_id = ? AND r.status = 'active' AND (instr(a.name, ?) > 0 OR instr(b.name, ?) > 0 OR instr(r.relation, ?) > 0 OR instr(r.reverse_relation, ?) > 0) LIMIT 5`).bind(userId, message, message, message, message),
-      env.DB.prepare('SELECT role, content FROM chat_history WHERE user_id = ? AND session_id = ? ORDER BY created_at DESC LIMIT 10').bind(userId, sid),
+      env.DB.prepare('SELECT role, content FROM chat_history WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 10').bind(userId),
       env.DB.prepare('SELECT * FROM ai_personality WHERE user_id = ?').bind(userId),
       env.DB.prepare('SELECT name, aliases, repo_full_name, repo_branch, description, status FROM projects WHERE user_id = ? ORDER BY id').bind(userId)
     ]);
