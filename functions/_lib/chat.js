@@ -33,73 +33,25 @@ export async function handleChat(request, env, userId, waitUntil) {
   const sid = sessionId || Date.now().toString();
   await env.DB.prepare('INSERT INTO chat_history (user_id, session_id, role, content) VALUES (?,?,?,?)').bind(userId, sid, 'user', message).run();
 
-  const ftsQuery = async (table, query) => {
-    try {
-      const { results } = await env.DB.prepare(`SELECT rowid FROM ${table}_fts WHERE ${table}_fts MATCH ? LIMIT 5`).bind(query).all();
-      return results ? results.map(r => r.rowid) : [];
-    } catch (e) { return []; }
-  };
-  let ids;
-  try {
-    ids = {
-      persons: await ftsQuery('persons', message),
-      person_attributes: await ftsQuery('person_attributes', message),
-      events: await ftsQuery('events', message),
-      preferences: await ftsQuery('preferences', message),
-      projects: await ftsQuery('projects', message),
-      code_index: await ftsQuery('code_index', message),
-      knowledge: await ftsQuery('knowledge', message),
-      decisions: await ftsQuery('decisions', message),
-      assets: await ftsQuery('assets', message)
-    };
-  } catch(e) { ids = {}; }
-
-  const queryTable = async (table, columns, whereClause, bindValues) => {
-    try {
-      if (ids[table]?.length) {
-        const placeholders = ids[table].map(() => '?').join(',');
-        return await env.DB.prepare(`SELECT ${columns} FROM ${table} WHERE user_id = ? AND id IN (${placeholders}) LIMIT 5`).bind(userId, ...ids[table]).all();
-      } else {
-        return await env.DB.prepare(`SELECT ${columns} FROM ${table} WHERE user_id = ? AND ${whereClause} LIMIT 5`).bind(userId, ...bindValues).all();
-      }
-    } catch(e) { console.error('queryTable error:', table, e.message); return { results: [] }; }
-  };
-
-  const personsData = await queryTable('persons', 'name,gender,birthday,notes', 'instr(name, ?) > 0 OR instr(notes, ?) > 0', [message, message]);
-  const attrsData = await queryTable('person_attributes', 'attr_name,attr_value,notes', 'instr(attr_name, ?) > 0 OR instr(attr_value, ?) > 0 OR instr(notes, ?) > 0', [message, message, message]);
-  const eventsData = await queryTable('events', 'title,event_date,type,notes', 'instr(title, ?) > 0 OR instr(notes, ?) > 0', [message, message]);
-  const prefsData = await queryTable('preferences', 'category,attr_name,attr_value', 'instr(attr_name, ?) > 0 OR instr(attr_value, ?) > 0', [message, message]);
-  const knowledgeData = await queryTable('knowledge', 'topic,content', 'instr(topic, ?) > 0 OR instr(content, ?) > 0', [message, message]);
-  const projectsData = await queryTable('projects', 'name,aliases,repo_full_name,description,status', 'instr(name, ?) > 0 OR instr(aliases, ?) > 0 OR instr(description, ?) > 0', [message, message, message]);
-  const decisionsData = await queryTable('decisions', 'title,reason', 'instr(title, ?) > 0 OR instr(reason, ?) > 0', [message, message]);
-  const assetsData = await queryTable('assets', 'name,type,detail', 'instr(name, ?) > 0 OR instr(detail, ?) > 0', [message, message]);
-  const codeData = await queryTable('code_index', 'project_id,file_path,function_name,brief,tags', 'instr(file_path, ?) > 0 OR instr(function_name, ?) > 0 OR instr(brief, ?) > 0 OR instr(tags, ?) > 0', [message, message, message, message]);
-
-  let relationsData = { results: [] };
-  try {
-    relationsData = await env.DB.prepare(
-      `SELECT r.id, r.relation, r.reverse_relation, r.notes, a.name AS a_name, b.name AS b_name FROM person_relations r LEFT JOIN persons a ON a.id = r.person_a_id LEFT JOIN persons b ON b.id = r.person_b_id WHERE r.user_id = ? AND r.status = 'active' AND (instr(a.name, ?) > 0 OR instr(b.name, ?) > 0 OR instr(r.relation, ?) > 0 OR instr(r.reverse_relation, ?) > 0) LIMIT 5`
-    ).bind(userId, message, message, message, message).all();
-  } catch(e) { console.error('relationsData error:', e.message); }
-
-  let factsText = '';
-  personsData.results.forEach(r => factsText += `[人物] ${r.name}(${r.gender||''}), 备注:${r.notes||''}\n`);
-  attrsData.results.forEach(r => factsText += `[属性] ${r.attr_name}: ${r.attr_value} (${r.notes||''})\n`);
-  eventsData.results.forEach(r => factsText += `[事件] ${r.title}, 日期:${r.event_date}, 类型:${r.type}\n`);
-  prefsData.results.forEach(r => factsText += `[偏好] ${r.category||''} - ${r.attr_name}: ${r.attr_value}\n`);
-  knowledgeData.results.forEach(r => factsText += `[知识] ${r.topic}: ${r.content}\n`);
-  projectsData.results.forEach(r => factsText += `[项目] ${r.name}${r.aliases?'（别名:'+r.aliases+'）':''} 仓库:${r.repo_full_name||'—'} ${r.status||''} — ${r.description||''}\n`);
-  decisionsData.results.forEach(r => factsText += `[决策] ${r.title}: ${r.reason||''}\n`);
-  assetsData.results.forEach(r => factsText += `[资产] ${r.name} (${r.type||''}), ${r.detail||''}\n`);
-  codeData.results.forEach(r => factsText += `[代码] ${r.file_path||''}${r.function_name?' '+r.function_name:''}: ${r.brief||''}${r.tags?' (标签:'+r.tags+')':''}\n`);
-  relationsData.results.forEach(r => {
-    if (r.a_name && r.b_name && r.relation) factsText += `[关系] ${r.a_name} 是 ${r.b_name} 的${r.relation}\n`;
-    if (r.a_name && r.b_name && r.reverse_relation) factsText += `[关系] ${r.b_name} 是 ${r.a_name} 的${r.reverse_relation}\n`;
-  });
-
-  const recent = await env.DB.prepare('SELECT role, content FROM chat_history WHERE user_id = ? AND session_id = ? ORDER BY created_at DESC LIMIT 10').bind(userId, sid).all();
-  let shortTerm = '';
-  recent.results.reverse().forEach(r => shortTerm += `${r.role === 'user' ? '用户' : '助手'}: ${r.content}\n`);
+  const [
+    personsData, attrsData, eventsData, prefsData, knowledgeData,
+    projectsData, decisionsData, assetsData, codeData,
+    relationsData, recent, personalityRows, projectRows
+  ] = await env.DB.batch([
+    env.DB.prepare(`SELECT name,gender,birthday,notes FROM persons WHERE user_id = ? AND (instr(name, ?) > 0 OR instr(notes, ?) > 0) LIMIT 5`).bind(userId, message, message),
+    env.DB.prepare(`SELECT attr_name,attr_value,notes FROM person_attributes WHERE user_id = ? AND (instr(attr_name, ?) > 0 OR instr(attr_value, ?) > 0 OR instr(notes, ?) > 0) LIMIT 5`).bind(userId, message, message, message),
+    env.DB.prepare(`SELECT title,event_date,type,notes FROM events WHERE user_id = ? AND (instr(title, ?) > 0 OR instr(notes, ?) > 0) LIMIT 5`).bind(userId, message, message),
+    env.DB.prepare(`SELECT category,attr_name,attr_value FROM preferences WHERE user_id = ? AND (instr(attr_name, ?) > 0 OR instr(attr_value, ?) > 0) LIMIT 5`).bind(userId, message, message),
+    env.DB.prepare(`SELECT topic,content FROM knowledge WHERE user_id = ? AND (instr(topic, ?) > 0 OR instr(content, ?) > 0) LIMIT 5`).bind(userId, message, message),
+    env.DB.prepare(`SELECT name,aliases,repo_full_name,description,status FROM projects WHERE user_id = ? AND (instr(name, ?) > 0 OR instr(aliases, ?) > 0 OR instr(description, ?) > 0) LIMIT 5`).bind(userId, message, message, message),
+    env.DB.prepare(`SELECT title,reason FROM decisions WHERE user_id = ? AND (instr(title, ?) > 0 OR instr(reason, ?) > 0) LIMIT 5`).bind(userId, message, message),
+    env.DB.prepare(`SELECT name,type,detail FROM assets WHERE user_id = ? AND (instr(name, ?) > 0 OR instr(detail, ?) > 0) LIMIT 5`).bind(userId, message, message),
+    env.DB.prepare(`SELECT project_id,file_path,function_name,brief,tags FROM code_index WHERE user_id = ? AND (instr(file_path, ?) > 0 OR instr(function_name, ?) > 0 OR instr(brief, ?) > 0 OR instr(tags, ?) > 0) LIMIT 5`).bind(userId, message, message, message, message),
+    env.DB.prepare(`SELECT r.id, r.relation, r.reverse_relation, r.notes, a.name AS a_name, b.name AS b_name FROM person_relations r LEFT JOIN persons a ON a.id = r.person_a_id LEFT JOIN persons b ON b.id = r.person_b_id WHERE r.user_id = ? AND r.status = 'active' AND (instr(a.name, ?) > 0 OR instr(b.name, ?) > 0 OR instr(r.relation, ?) > 0 OR instr(r.reverse_relation, ?) > 0) LIMIT 5`).bind(userId, message, message, message, message),
+    env.DB.prepare('SELECT role, content FROM chat_history WHERE user_id = ? AND session_id = ? ORDER BY created_at DESC LIMIT 10').bind(userId, sid),
+    env.DB.prepare('SELECT * FROM ai_personality WHERE user_id = ?').bind(userId),
+    env.DB.prepare('SELECT name, aliases, repo_full_name, repo_branch, description, status FROM projects WHERE user_id = ? ORDER BY id').bind(userId)
+  ]);
 
   let snippetsText = '';
   try {
@@ -108,25 +60,6 @@ export async function handleChat(request, env, userId, waitUntil) {
     snippetsText = vecResults.matches.map(m => m.metadata?.text || '').filter(t => t).join('\n---\n');
   } catch(e) { console.error('向量检索失败:', e.message || e); }
 
-  const personalityRows = await env.DB.prepare('SELECT * FROM ai_personality WHERE user_id = ?').bind(userId).all();
-  let personalityText = '';
-  if (personalityRows.results.length > 0) {
-    personalityText = '\n你应遵循以下个性化要求：\n';
-    personalityRows.results.forEach(r => { personalityText += `- ${r.rule_content}` + (r.trigger_keywords ? `（当涉及：${r.trigger_keywords}时）` : '') + '\n'; });
-  }
-
-  const projectRows = await env.DB.prepare('SELECT name, aliases, repo_full_name, repo_branch, description, status FROM projects WHERE user_id = ? ORDER BY id').bind(userId).all();
-  let projectsListText = '';
-  if (projectRows.results.length > 0) {
-    projectsListText = '\n已知项目列表（用户提到项目时按此匹配 name / aliases；若匹配不上，请列出列表让用户确认，不要自己新建项目）：\n';
-    projectRows.results.forEach(p => {
-      projectsListText += `- ${p.name}`;
-      if (p.aliases) projectsListText += `（别名：${p.aliases}）`;
-      if (p.repo_full_name) projectsListText += ` 仓库：${p.repo_full_name}（分支 ${p.repo_branch||'main'}）`;
-      if (p.description) projectsListText += ` — ${p.description}`;
-      projectsListText += '\n';
-    });
-  }
 
   const bugAskText = await buildBugAskText(env, userId);
   const repo = env.GITHUB_REPO || 'Mker233587/memory-ai';
