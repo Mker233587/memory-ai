@@ -34,7 +34,9 @@
     const API_BASE = '';
     const token = localStorage.getItem('token');
     if (!token) location.href = 'login.html';
-    let cId = null, sessionId = Date.now().toString();
+    let cId = null;
+    let sessionId = localStorage.getItem('sessionId');
+    if (!sessionId) { sessionId = Date.now().toString(); localStorage.setItem('sessionId', sessionId); }
 
     function logout() { localStorage.clear(); location.href = 'login.html'; }
 
@@ -45,6 +47,60 @@
       c.appendChild(div);
       c.scrollTop = c.scrollHeight;
     }
+
+    // 在消息区顶部插入一条（不改变当前滚动位置）
+    function prepend(text, role) {
+      const div = document.createElement('div');
+      div.className = 'message ' + role;
+      div.textContent = text;
+      c.insertBefore(div, moreBtn.nextSibling);
+    }
+
+    // ===== 历史消息分页 =====
+    const moreBtn = document.createElement('button');
+    moreBtn.textContent = '显示更多';
+    moreBtn.style.cssText = 'align-self:center;background:#1e293b;border:1px solid #334155;color:#94a3b8;padding:6px 14px;border-radius:10px;font-size:0.85rem;cursor:pointer;flex-shrink:0;';
+    c.appendChild(moreBtn);
+
+    let historyOffset = 0;
+    let historyLoading = false;
+    let historyDone = false;
+
+    async function loadHistory() {
+      if (historyLoading || historyDone) return;
+      historyLoading = true;
+      moreBtn.textContent = '加载中...';
+      moreBtn.disabled = true;
+      const prevHeight = c.scrollHeight;
+      const prevTop = c.scrollTop;
+      try {
+        const res = await fetch(API_BASE + '/api/chat/history?sessionId=' + encodeURIComponent(sessionId) + '&limit=10&offset=' + historyOffset, {
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        const d = await res.json();
+        const msgs = d.messages || [];
+        for (const msg of msgs) prepend(msg.content, msg.role === 'user' ? 'user' : 'assistant');
+        historyOffset += msgs.length;
+        // 插入后补偿滚动位置，保持视觉不跳
+        c.scrollTop = prevTop + (c.scrollHeight - prevHeight);
+        if (d.hasMore === false) {
+          historyDone = true;
+          moreBtn.textContent = '没有更多了';
+          moreBtn.disabled = true;
+          moreBtn.style.cursor = 'default';
+        } else {
+          moreBtn.textContent = '显示更多';
+          moreBtn.disabled = false;
+        }
+      } catch (e) {
+        moreBtn.textContent = '显示更多';
+        moreBtn.disabled = false;
+      }
+      historyLoading = false;
+    }
+
+    moreBtn.onclick = loadHistory;
+    loadHistory();
 
     b.onclick = async () => {
       const t = m.value.trim();
