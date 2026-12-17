@@ -179,7 +179,7 @@ ${projectsListText}${personalityText}${bugAskText}
   let reply = '';
   let lastToolInfo = '';
   try {
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 10; i++) {
       compressToolHistory(messages);
       const res = await fetch('https://api.deepseek.com/v1/chat/completions', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.DEEPSEEK_API_KEY}` },
