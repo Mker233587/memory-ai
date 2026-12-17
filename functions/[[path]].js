@@ -3,6 +3,7 @@ import { syncProjectCodeIndex, summarizeCodeIndex, summarizeBatch } from './_lib
 import { handleChat } from './_lib/chat.js';
 import { handleManage } from './_lib/manage.js';
 import { handleMedia } from './_lib/media.js';
+import { handleToolsApi } from './_lib/tools/registry.js';
 
 export async function onRequest(context) {
   const { request, env, waitUntil } = context;
@@ -68,6 +69,10 @@ export async function onRequest(context) {
 
   if (url.pathname.startsWith('/api/manage/')) {
     return handleManage(request, env, userId);
+  }
+
+  if (url.pathname.startsWith('/api/tools/')) {
+    return handleToolsApi(request, env, userId, url);
   }
 
   if ((url.pathname === '/api/asr' || url.pathname === '/api/attachment/parse') && request.method === 'POST') {
