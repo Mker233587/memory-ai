@@ -165,7 +165,8 @@ ${projectsListText}${personalityText}${bugAskText}
   ];
 
   const messages = [{ role: 'system', content: systemPrompt }, { role: 'user', content: message }];
-  let reply = '抱歉，我无法回复。';
+  let reply = '';
+  let lastToolInfo = '';
   try {
     for (let i = 0; i < 6; i++) {
       compressToolHistory(messages);
@@ -173,15 +174,23 @@ ${projectsListText}${personalityText}${bugAskText}
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.DEEPSEEK_API_KEY}` },
         body: JSON.stringify({ model: 'deepseek-chat', messages, temperature: 0.7, max_tokens: 2000, tools, tool_choice: 'auto' })
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data;
+      try {
+        data = JSON.parse(rawText);
+      } catch (parseErr) {
+        reply = `AI 返回了无法解析的内容（HTTP ${res.status}）：${rawText.slice(0, 300)}`;
+        break;
+      }
       if (!res.ok || data.error) {
         console.error('DeepSeek HTTP 异常:', res.status, JSON.stringify(data.error || data).slice(0, 500));
-        reply = '调用 AI 失败：' + (data.error?.message || ('HTTP ' + res.status));
+        reply = '调用 AI 失败：' + (data.error?.message || (`HTTP ${res.status}: ${rawText.slice(0, 200)}`));
         break;
       }
       const msg = data.choices?.[0]?.message;
       if (!msg) {
         console.error('DeepSeek 无 choices:', JSON.stringify(data).slice(0, 500));
+        reply = `AI 未返回有效回复（HTTP ${res.status}，无 choices）：${JSON.stringify(data).slice(0, 300)}`;
         break;
       }
       if (msg.tool_calls && msg.tool_calls.length > 0) {
@@ -201,12 +210,25 @@ ${projectsListText}${personalityText}${bugAskText}
             else if (tc.function.name === 'merge_draft_branch') toolResult = JSON.stringify(await mergeDraftToMain(env, repoName, args.branch, args.title, args.body));
             else if (tc.function.name === 'delete_draft_branch') toolResult = JSON.stringify(await deleteDraftBranch(env, repoName, args.branch));
             else toolResult = '未知工具: ' + tc.function.name;
-          } catch(e) { toolResult = '工具执行失败: ' + (e.message || e); }
+          } catch(e) {
+            toolResult = '工具执行失败: ' + (e.message || e);
+          }
+          lastToolInfo = `${tc.function.name}: ${String(toolResult).slice(0, 300)}`;
           messages.push({ role: 'tool', tool_call_id: tc.id, content: toolResult });
         }
-      } else { reply = msg.content || reply; break; }
+      } else {
+        const text = (msg.content || '').trim();
+        reply = text || `AI 返回空内容（finish_reason: ${data.choices?.[0]?.finish_reason || '未知'}）`;
+        break;
+      }
     }
-  } catch(e) { console.error('DeepSeek调用失败:', e.message); }
+    if (!reply) {
+      reply = `AI 连续调用工具超过 6 轮仍未生成最终回复。最后工具结果：${lastToolInfo || '无'}`;
+    }
+  } catch(e) {
+    console.error('DeepSeek调用失败:', e.message);
+    reply = `AI 调用异常：${e.message || e}`;
+  }
 
   await env.DB.prepare('INSERT INTO chat_history (user_id, session_id, role, content) VALUES (?,?,?,?)').bind(userId, sid, 'assistant', reply).run();
 
