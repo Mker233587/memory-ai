@@ -152,7 +152,13 @@ export async function handleChat(request, env, userId, waitUntil) {
   });
 
   let shortTerm = '';
-  (recent.results || []).slice().reverse().forEach(r => shortTerm += `${r.role === 'user' ? '用户' : '助手'}: ${r.content}\n`);
+  (recent.results || []).slice().reverse().forEach(r => {
+    const raw = String(r.content || '');
+    const clipped = raw.length > 800
+      ? raw.slice(0, 400) + `\n...[中间省略 ${raw.length - 800} 字，完整内容仍保存在聊天记录中；如为代码请直接读仓库]...\n` + raw.slice(-400)
+      : raw;
+    shortTerm += `${r.role === 'user' ? '用户' : '助手'}: ${clipped}\n`;
+  });
 
   let personalityText = '';
   if ((personalityRows.results || []).length > 0) {
