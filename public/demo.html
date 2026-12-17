@@ -14,10 +14,10 @@
     --text: #e5e7eb;
     --muted: #94a3b8;
     --primary: #2563eb;
-    --primary2: #3b82f6;
     --success: #22c55e;
     --warn: #f59e0b;
     --danger: #ef4444;
+    --cyan: #38bdf8;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
@@ -26,14 +26,14 @@
     color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     line-height: 1.5;
-    padding-bottom: 32px;
+    padding-bottom: 36px;
   }
   .wrap { max-width: 680px; margin: 0 auto; padding: 14px; }
   .demo-tip {
     background: rgba(245, 158, 11, 0.12);
     border: 1px solid rgba(245, 158, 11, 0.35);
     color: #fcd34d;
-    padding: 9px 12px;
+    padding: 8px 12px;
     border-radius: 10px;
     font-size: 12px;
     margin-bottom: 12px;
@@ -47,27 +47,6 @@
   }
   .title { font-size: 20px; font-weight: 700; }
   .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
-  .btn {
-    border: 1px solid var(--border);
-    background: var(--card2);
-    color: var(--text);
-    padding: 8px 12px;
-    border-radius: 9px;
-    font-size: 13px;
-    cursor: pointer;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    min-height: 36px;
-  }
-  .btn:active { opacity: .85; }
-  .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
-  .btn-danger { background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.4); color: #fca5a5; }
-  .btn-sm { padding: 5px 9px; min-height: 30px; font-size: 12px; border-radius: 7px; }
-  .btn:disabled { opacity: .45; cursor: not-allowed; }
-
   .card {
     background: var(--card);
     border: 1px solid var(--border);
@@ -75,19 +54,32 @@
     padding: 14px;
     margin-bottom: 12px;
   }
-  .status-row {
+  .card h2 {
+    font-size: 15px;
+    margin: 0 0 10px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin-bottom: 10px;
+    gap: 8px;
   }
-  .status-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 10px;
+  .muted { color: var(--muted); font-size: 12px; }
+
+  /* 顶部圆球区 */
+  .today-card { text-align: center; padding: 16px 14px 14px; }
+  .today-count-wrap { margin-bottom: 6px; }
+  .today-label { font-size: 13px; color: var(--muted); }
+  .today-num {
+    font-size: 46px;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -1px;
+    color: #fff;
+  }
+  .today-unit { font-size: 13px; color: var(--muted); margin-left: 4px; font-weight: 400; }
+  .today-status {
+    display: inline-block;
+    margin-top: 4px;
+    padding: 3px 10px;
     border-radius: 999px;
     font-size: 12px;
     font-weight: 600;
@@ -96,115 +88,213 @@
   .st-watch { background: rgba(245,158,11,.14); color: #fcd34d; border: 1px solid rgba(245,158,11,.35); }
   .st-warn { background: rgba(239,68,68,.14); color: #fca5a5; border: 1px solid rgba(239,68,68,.35); }
 
-  .stats-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-  }
-  .stat-box {
-    background: #0f172a;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 10px 8px;
-    text-align: center;
-  }
-  .stat-num { font-size: 24px; font-weight: 800; line-height: 1.1; }
-  .stat-label { font-size: 11px; color: var(--muted); margin-top: 4px; }
-  .stat-hint { font-size: 10px; color: #64748b; margin-top: 2px; }
-
-  .tap-area {
+  .ball-stage {
+    position: relative;
+    width: 214px;
+    height: 214px;
+    margin: 14px auto 6px;
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 12px;
-    padding: 8px 0 4px;
+    justify-content: center;
   }
-  .tap-btn {
-    width: 190px;
-    height: 190px;
+  .ball-ring {
+    position: absolute;
+    inset: 0;
     border-radius: 50%;
-    border: 6px solid rgba(59,130,246,.35);
-    background: radial-gradient(circle at 30% 25%, #3b82f6, #1d4ed8 75%);
-    color: #fff;
-    font-size: 26px;
-    font-weight: 800;
+    border: 2px solid rgba(56, 189, 248, 0.25);
+    animation: breathe 3.6s ease-in-out infinite;
+  }
+  .ball-ring.r2 {
+    inset: 12px;
+    border-color: rgba(59, 130, 246, 0.18);
+    animation-delay: 1.2s;
+  }
+  @keyframes breathe {
+    0%, 100% { transform: scale(0.97); opacity: .55; }
+    50% { transform: scale(1.03); opacity: .95; }
+  }
+  .ball {
+    position: relative;
+    width: 176px;
+    height: 176px;
+    border-radius: 50%;
+    border: none;
     cursor: pointer;
+    color: #fff;
+    background: radial-gradient(circle at 32% 26%, #7dd3fc 0%, #3b82f6 42%, #1d4ed8 78%, #172554 100%);
+    box-shadow: 0 18px 46px rgba(37, 99, 235, 0.38), inset 0 2px 10px rgba(255,255,255,.32);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
-    box-shadow: 0 12px 34px rgba(37,99,235,.35);
-    transition: transform .1s ease, box-shadow .15s ease, border-color .15s ease;
+    gap: 2px;
+    transition: transform .12s ease, box-shadow .15s ease;
     user-select: none;
+    z-index: 2;
   }
-  .tap-btn small {
-    font-size: 12px;
-    font-weight: 500;
-    opacity: .85;
+  .ball:active, .ball.tapped {
+    transform: scale(0.93);
+    box-shadow: 0 8px 22px rgba(37, 99, 235, 0.28), inset 0 2px 10px rgba(255,255,255,.25);
   }
-  .tap-btn:active, .tap-btn.tapped {
-    transform: scale(.94);
-    box-shadow: 0 4px 14px rgba(37,99,235,.25);
+  .ball-text { font-size: 24px; font-weight: 800; letter-spacing: 1px; }
+  .ball-sub { font-size: 11px; opacity: .88; }
+  .ripple {
+    position: absolute;
+    width: 176px;
+    height: 176px;
+    border-radius: 50%;
+    border: 2px solid rgba(125, 211, 252, 0.7);
+    pointer-events: none;
+    animation: rippleOut .55s ease-out forwards;
+    z-index: 1;
   }
-  .tap-btn.merged-flash {
-    border-color: rgba(245,158,11,.85);
+  @keyframes rippleOut {
+    from { transform: scale(1); opacity: .85; }
+    to { transform: scale(1.42); opacity: 0; }
   }
   .tap-feedback {
     min-height: 22px;
     font-size: 13px;
     color: #93c5fd;
-    text-align: center;
+    margin-top: 4px;
   }
-  .tap-feedback.warn { color: #fcd34d; }
-  .tap-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .tap-feedback.merge { color: #fcd34d; }
 
-  .rule-note {
-    background: #0f172a;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 10px 12px;
-    font-size: 12px;
-    color: var(--muted);
-    line-height: 1.6;
-  }
-  .rule-note b { color: #cbd5e1; }
-
-  .list-head {
+  /* 日历 */
+  .cal-head {
     display: flex;
     justify-content: space-between;
     align-items: center;
     margin-bottom: 8px;
   }
-  .list-head h2 { font-size: 15px; margin: 0; }
-  .timeline { display: flex; flex-direction: column; gap: 8px; }
-  .tl-item {
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 5px;
+  }
+  .cal-weekday {
+    text-align: center;
+    font-size: 11px;
+    color: #64748b;
+    padding: 2px 0;
+  }
+  .cal-cell {
+    min-height: 50px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: #0f172a;
+    color: var(--text);
+    padding: 4px 3px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    position: relative;
+  }
+  .cal-cell.blank { background: transparent; cursor: default; }
+  .cal-cell:hover:not(.blank) { border-color: #334155; }
+  .cal-cell.selected { border-color: #3b82f6; box-shadow: 0 0 0 1px rgba(59,130,246,.5); }
+  .cal-cell.today .cal-day { color: #93c5fd; font-weight: 700; }
+  .cal-day { font-size: 12px; line-height: 1.1; }
+  .cal-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 999px;
+    min-width: 20px;
+    text-align: center;
+  }
+  .cb-none { color: #475569; }
+  .cb-low { background: rgba(239,68,68,.16); color: #fca5a5; border: 1px solid rgba(239,68,68,.3); }
+  .cb-mid { background: rgba(245,158,11,.16); color: #fcd34d; border: 1px solid rgba(245,158,11,.3); }
+  .cb-ok { background: rgba(34,197,94,.16); color: #86efac; border: 1px solid rgba(34,197,94,.3); }
+  .cal-legend {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .legend-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+
+  /* 图表 */
+  .chart-wrap { margin-top: 4px; }
+  .chart-svg { width: 100%; height: auto; display: block; }
+  .chart-meta {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 4px;
+  }
+  .axis-label { font-size: 10px; fill: #64748b; }
+  .grid-line { stroke: #1e293b; stroke-width: 1; }
+  .curve-line { fill: none; stroke: #38bdf8; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+  .curve-area { fill: url(#areaGrad); opacity: .35; }
+  .curve-dot { fill: #7dd3fc; stroke: #0b1120; stroke-width: 1.5; }
+  .amp-bar { fill: #60a5fa; opacity: .85; }
+  .amp-bar.high { fill: #a78bfa; }
+  .amp-axis-line { stroke: #334155; stroke-width: 1; }
+  .amp-dot { fill: #fbbf24; stroke: #0b1120; stroke-width: 1.5; }
+
+  .analysis-box {
     background: #0f172a;
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 9px 11px;
-    font-size: 13px;
+    border-radius: 12px;
+    padding: 12px;
   }
-  .tl-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .tl-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); flex-shrink: 0; }
-  .tl-time { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #93c5fd; }
-  .tl-merge { font-size: 11px; color: #fcd34d; background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.3); padding: 1px 6px; border-radius: 999px; }
-  .empty { text-align: center; color: var(--muted); font-size: 13px; padding: 14px; }
+  .analysis-title {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .analysis-text { font-size: 13px; color: #cbd5e1; line-height: 1.65; }
+  .analysis-metrics {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 8px 0;
+  }
+  .metric-pill {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 11px;
+    color: #cbd5e1;
+  }
+  .disclaimer {
+    margin-top: 8px;
+    font-size: 11px;
+    color: #64748b;
+    border-top: 1px dashed #334155;
+    padding-top: 8px;
+  }
 
-  .demo-panel {
-    border-style: dashed;
-    border-color: #475569;
-  }
+  /* 演示控制 */
+  .demo-panel { border-style: dashed; border-color: #475569; }
   .demo-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-  .muted { color: var(--muted); font-size: 12px; }
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--card2);
+    color: var(--text);
+    padding: 7px 11px;
+    border-radius: 9px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .btn:active { opacity: .85; }
+  .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
   .toast {
     position: fixed;
     left: 50%;
-    bottom: 24px;
+    bottom: 22px;
     transform: translateX(-50%) translateY(16px);
     background: #1f2937;
     border: 1px solid #374151;
@@ -220,121 +310,245 @@
     text-align: center;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-
-  @media (max-width: 420px) {
-    .tap-btn { width: 168px; height: 168px; font-size: 23px; }
-    .stat-num { font-size: 20px; }
-  }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="demo-tip">
-    纯界面演示：数据保存在当前浏览器 localStorage，可随便点；右上角可重置演示数据。
+    前端演示页：数据仅存在当前浏览器，用来查看交互和图表效果；正式版有效胎动合并与判断逻辑全部在后端，由 AI 通过工具记录/查询。
   </div>
 
   <div class="topbar">
     <div>
       <div class="title">👶 胎动计数器</div>
-      <div class="sub">5 分钟合并一次 · 2 小时/今日统计参考</div>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button class="btn btn-sm btn-danger" onclick="resetDemo()">重置演示</button>
+      <div class="sub">5 分钟连续动作合并为 1 次有效胎动</div>
     </div>
   </div>
 
-  <div class="card">
-    <div class="status-row">
-      <div id="statusBadge" class="status-badge st-watch">加载中</div>
-      <div class="muted" id="lastMoveText">距上次胎动：—</div>
+  <!-- 今日总次数 + 可点击圆球 -->
+  <div class="card today-card">
+    <div class="today-count-wrap">
+      <div class="today-label">今日有效胎动总次数</div>
+      <div>
+        <span class="today-num" id="todayCount">0</span><span class="today-unit">次</span>
+      </div>
+      <div id="todayStatus" class="today-status st-watch">记录中</div>
     </div>
 
-    <div class="stats-grid">
-      <div class="stat-box">
-        <div class="stat-num" id="count2h">0</div>
-        <div class="stat-label">近 2 小时有效</div>
-        <div class="stat-hint">≥10 次参考达标</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-num" id="countToday">0</div>
-        <div class="stat-label">今日有效</div>
-        <div class="stat-hint">按当前模拟日期</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-num" id="rawToday">0</div>
-        <div class="stat-label">今日点击总次数</div>
-        <div class="stat-hint">含合并的连续点击</div>
-      </div>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="tap-area">
-      <button class="tap-btn" id="tapBtn">
-        胎动 +1
-        <small>点一下记录一次</small>
+    <div class="ball-stage">
+      <div class="ball-ring"></div>
+      <div class="ball-ring r2"></div>
+      <button class="ball" id="ballBtn" aria-label="记录胎动">
+        <span class="ball-text">胎动</span>
+        <span class="ball-sub">点击记录 / AI“宝宝动力”</span>
       </button>
-      <div class="tap-feedback" id="tapFeedback">准备好了就点上面的大按钮</div>
-      <div class="tap-actions">
-        <button class="btn btn-sm" id="undoBtn" onclick="undoLastClick()">↩ 撤销上一次点击</button>
+    </div>
+    <div class="tap-feedback" id="tapFeedback">点击圆球记录一次胎动</div>
+  </div>
+
+  <!-- 日历 -->
+  <div class="card">
+    <h2>
+      <span>📅 胎动日历</span>
+      <span class="muted" id="calMonthTitle"></span>
+    </h2>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="cal-legend">
+      <span><i class="legend-dot" style="background:#22c55e"></i>≥10 次/2h 参考达标</span>
+      <span><i class="legend-dot" style="background:#f59e0b"></i>有记录，继续观察</span>
+      <span><i class="legend-dot" style="background:#ef4444"></i>偏少/异常提醒</span>
+    </div>
+  </div>
+
+  <!-- 当日 24 小时曲线 -->
+  <div class="card">
+    <h2>
+      <span>📈 当日 24 小时胎动规律</span>
+      <span class="muted" id="selectedDateLabel">—</span>
+    </h2>
+    <div class="chart-wrap">
+      <div class="chart-meta">
+        <span class="muted">按 2 小时分段统计有效胎动次数</span>
+        <span class="muted" id="peakWindowText"></span>
+      </div>
+      <div id="hourlyChart"></div>
+    </div>
+  </div>
+
+  <!-- 胎动幅度有效图 -->
+  <div class="card">
+    <h2>
+      <span>🌊 胎动幅度有效图</span>
+      <span class="muted">幅度=该次连续动作的合并点击强度</span>
+    </h2>
+    <div id="amplitudeChart"></div>
+    <div class="muted" style="margin-top:6px;">
+      说明：5 分钟内连续点击合并为 1 次有效胎动；合并点击越多，幅度越高，但有效次数只算 1 次。
+    </div>
+  </div>
+
+  <!-- 程序级分析结果 -->
+  <div class="card">
+    <h2><span>🩺 当日程序级分析结果</span></h2>
+    <div class="analysis-box">
+      <div class="analysis-title" id="analysisTitle">—</div>
+      <div class="analysis-metrics" id="analysisMetrics"></div>
+      <div class="analysis-text" id="analysisText">—</div>
+      <div class="disclaimer">
+        程序判断仅基于记录规律和常见参考规则，不能替代医生诊断。若胎动明显减少、突然剧烈后停止、或长时间无胎动，请及时联系产科医生。
       </div>
     </div>
   </div>
 
-  <div class="card">
-    <div class="rule-note">
-      <b>演示规则：</b><br>
-      1. 与上一次点击间隔 <b>≤5 分钟</b>，算同一次连续胎动，自动合并，不增加有效次数；<br>
-      2. 间隔 <b>&gt;5 分钟</b> 再动，算新的 1 次有效胎动；<br>
-      3. 近 2 小时有效胎动 <b>≥10 次</b>为常见参考达标线；<br>
-      4. 超过 <b>90 分钟</b>没有任何胎动，页面会给出提醒。<br>
-      <span style="color:#64748b;">仅作记录参考，不能替代医生诊断；异常请及时联系产科。</span>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="list-head">
-      <h2>有效胎动记录</h2>
-      <span class="muted" id="timelineCount"></span>
-    </div>
-    <div class="timeline" id="timeline"></div>
-  </div>
-
+  <!-- 演示控制 -->
   <div class="card demo-panel">
-    <div class="list-head">
-      <h2>演示工具栏</h2>
-      <span class="muted">不用真等 5 分钟</span>
-    </div>
-    <div class="muted" id="simClockText">当前模拟时间：—</div>
+    <h2>
+      <span>🧪 演示控制（仅本页面）</span>
+      <span class="muted" id="simClockText"></span>
+    </h2>
+    <div class="muted">用来模拟 AI 对话触发或时间推进，正式版这些由 AI 工具和后端完成。</div>
     <div class="demo-actions">
-      <button class="btn btn-sm" onclick="advanceMinutes(1)">快进 1 分钟</button>
-      <button class="btn btn-sm" onclick="advanceMinutes(6)">快进 6 分钟（超过合并窗口）</button>
-      <button class="btn btn-sm" onclick="advanceMinutes(95)">快进 95 分钟（模拟长时间没动）</button>
-      <button class="btn btn-sm" onclick="loadDemoScenario()">加载近2小时达标演示数据</button>
-      <button class="btn btn-sm" onclick="simulateMergedClicks()">模拟“连续动3下”（合并演示）</button>
+      <button class="btn btn-primary" onclick="simulateAiTrigger()">模拟 AI：宝宝动力</button>
+      <button class="btn" onclick="advanceMinutes(6)">快进 6 分钟（跨合并窗口）</button>
+      <button class="btn" onclick="advanceMinutes(95)">快进 95 分钟</button>
+      <button class="btn" onclick="resetDemo()">重置演示数据</button>
     </div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
 
 <script>
-  const STORAGE_KEY = 'fetal_counter_demo_v1';
+  /* ============================================================
+     演示用“后端模拟”
+     正式版中：
+     - 原始点击存后端（source: manual / ai）
+     - 5 分钟合并逻辑在后端完成
+     - 日历、24小时曲线、幅度、分析均来自后端接口
+     这里用 localStorage + JS 模拟同样结构，仅用于看前端效果
+  ============================================================ */
+  const STORAGE_KEY = 'fetal_counter_v2_demo';
   const MERGE_WINDOW_MS = 5 * 60 * 1000;
   const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
   const NINETY_MIN_MS = 90 * 60 * 1000;
 
   let state = loadState();
+  let selectedDateKey = dateKeyFromTs(simNow());
+
+  function dateKeyFromTs(ts) {
+    const d = new Date(ts);
+    const p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+
+  function parseDateKey(key) {
+    const [y, m, d] = key.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+
+  function simNow() {
+    return Date.now() + (state.simOffsetMs || 0);
+  }
+
+  /* 用日期字符串做伪随机，保证每天演示数据稳定 */
+  function seededRand(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return function() {
+      h += 0x6D2B79F5;
+      let t = Math.imul(h ^ (h >>> 15), 1 | h);
+      t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function buildDayEventsForDate(dateKey, isToday, now) {
+    const day = parseDateKey(dateKey);
+    const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, 0, 0, 0).getTime();
+    const endOfDay = start + 24 * 3600 * 1000;
+    const limitTs = isToday ? Math.min(now, endOfDay) : endOfDay;
+
+    const rand = seededRand('fetal_' + dateKey);
+    const events = [];
+
+    // 今天：预置几次最近的有效动作，方便直接看效果
+    if (isToday) {
+      const nowTs = Math.min(now, endOfDay);
+      const offsetsMin = [140, 112, 78, 45, 18, 4];
+      offsetsMin.forEach((mins, idx) => {
+        const ts = nowTs - mins * 60 * 1000;
+        if (ts >= start && ts <= limitTs) {
+          const rawClicks = 1 + Math.floor(rand() * 3);
+          const firstTs = ts - Math.max(0, rawClicks - 1) * 40 * 1000;
+          if (firstTs >= start) {
+            events.push({
+              id: dateKey + '_' + idx,
+              firstTs,
+              lastTs: ts,
+              rawClicks,
+              source: idx % 2 === 0 ? 'ai' : 'manual'
+            });
+          }
+        }
+      });
+      // 如果现在是凌晨等，保证至少有一个最近事件或空都行；为演示稳定，若上面都被过滤掉就补一个最近
+      if (events.length === 0) {
+        events.push({
+          id: dateKey + '_demo',
+          firstTs: Math.max(start, limitTs - 10 * 60 * 1000),
+          lastTs: Math.max(start, limitTs - 5 * 60 * 1000),
+          rawClicks: 2,
+          source: 'manual'
+        });
+      }
+      events.sort((a, b) => a.lastTs - b.lastTs);
+      return events;
+    }
+
+    // 过去日期：按规律生成 8~16 次有效动作，偶尔偏少
+    const dayNum = day.getDate();
+    const isLowDay = dayNum % 7 === 3;
+    const targetCount = isLowDay ? 5 + Math.floor(rand() * 3) : 10 + Math.floor(rand() * 7);
+    let cursor = start + (6 * 60 + Math.floor(rand() * 40)) * 60 * 1000;
+    while (events.length < targetCount && cursor < endOfDay - 30 * 60 * 1000) {
+      const rawClicks = 1 + Math.floor(rand() * 3.2);
+      const lastTs = cursor;
+      const firstTs = lastTs - Math.max(0, rawClicks - 1) * 35 * 1000;
+      events.push({
+        id: dateKey + '_' + events.length,
+        firstTs: Math.max(start, firstTs),
+        lastTs,
+        rawClicks,
+        source: rand() > 0.6 ? 'ai' : 'manual'
+      });
+      cursor += (25 + Math.floor(rand() * 55)) * 60 * 1000;
+    }
+    return events;
+  }
+
+  function ensureDaysData() {
+    if (!state.days) state.days = {};
+    const now = simNow();
+    const todayKey = dateKeyFromTs(now);
+    // 预置今天及过去 20 天
+    for (let i = 0; i <= 20; i++) {
+      const d = new Date(now - i * 24 * 3600 * 1000);
+      const key = dateKeyFromTs(d.getTime());
+      if (!state.days[key]) {
+        state.days[key] = buildDayEventsForDate(key, key === todayKey, now);
+      }
+    }
+    // 今天保证存在
+    if (!state.days[todayKey]) state.days[todayKey] = [];
+  }
 
   function defaultState() {
-    const now = Date.now();
-    // 预置一点演示数据：最近 1 小时内有 3 个有效动作，其中第一个含 2 次合并点击
-    const clicks = [
-      now - 50 * 60 * 1000,
-      now - 48 * 60 * 1000, // 与上一次 2 分钟，合并
-      now - 25 * 60 * 1000,
-      now - 6 * 60 * 1000
-    ].sort((a, b) => a - b);
-    return { clicks, simOffsetMs: 0 };
+    const s = { simOffsetMs: 0, days: {} };
+    state = s;
+    ensureDaysData();
+    return s;
   }
 
   function loadState() {
@@ -342,215 +556,423 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const s = JSON.parse(raw);
-        if (Array.isArray(s.clicks)) {
+        if (s && s.days) {
           s.simOffsetMs = Number(s.simOffsetMs) || 0;
+          state = s;
+          ensureDaysData();
           return s;
         }
       }
     } catch (e) {}
-    const s = defaultState();
-    saveState(s);
-    return s;
+    return defaultState();
   }
 
-  function saveState(s = state) {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch (e) {}
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
   }
 
-  function nowMs() {
-    return Date.now() + (state.simOffsetMs || 0);
-  }
+  /* 模拟后端：记录一次点击（合并规则） */
+  function backendRecordClick(source = 'manual') {
+    const now = simNow();
+    const todayKey = dateKeyFromTs(now);
+    if (!state.days[todayKey]) state.days[todayKey] = [];
+    const events = state.days[todayKey];
+    events.sort((a, b) => a.lastTs - b.lastTs);
+    const last = events[events.length - 1] || null;
 
-  function resetDemo() {
-    state = defaultState();
+    if (last && (now - last.lastTs) <= MERGE_WINDOW_MS) {
+      last.rawClicks += 1;
+      last.lastTs = now;
+      last.source = source;
+      saveState();
+      return { merged: true, effective: events.length, amplitude: amplitudeFromClicks(last.rawClicks) };
+    }
+
+    events.push({
+      id: todayKey + '_' + Date.now() + '_' + Math.random().toString(16).slice(2, 6),
+      firstTs: now,
+      lastTs: now,
+      rawClicks: 1,
+      source
+    });
+    events.sort((a, b) => a.lastTs - b.lastTs);
     saveState();
-    render();
-    toast('已重置演示数据');
+    return { merged: false, effective: events.length, amplitude: 1 };
+  }
+
+  function amplitudeFromClicks(raw) {
+    if (raw <= 1) return 1;
+    if (raw <= 3) return 2;
+    if (raw <= 5) return 3;
+    return 4;
+  }
+
+  function getDayData(dateKey) {
+    if (!state.days[dateKey]) state.days[dateKey] = [];
+    const events = state.days[dateKey].slice().sort((a, b) => a.lastTs - b.lastTs);
+    return events;
+  }
+
+  function buildHourlyBuckets(events) {
+    // 12 个 2 小时桶：0-2, 2-4 ... 22-24
+    const buckets = new Array(12).fill(0);
+    events.forEach(ev => {
+      const d = new Date(ev.lastTs);
+      const h = d.getHours();
+      const idx = Math.min(11, Math.floor(h / 2));
+      buckets[idx] += 1;
+    });
+    return buckets;
+  }
+
+  function max2HourWindow(events) {
+    // 滑动 2 小时窗口最大有效次数
+    if (events.length === 0) return 0;
+    let max = 0;
+    for (let i = 0; i < events.length; i++) {
+      const end = events[i].lastTs;
+      const start = end - TWO_HOURS_MS;
+      let count = 0;
+      for (let j = 0; j < events.length; j++) {
+        if (events[j].lastTs > start && events[j].lastTs <= end) count++;
+      }
+      if (count > max) max = count;
+    }
+    return max;
+  }
+
+  function longestGapMs(events, dateKey, isToday, now) {
+    if (events.length < 2) return events.length === 1 ? 0 : 0;
+    let maxGap = 0;
+    for (let i = 1; i < events.length; i++) {
+      const gap = events[i].lastTs - events[i - 1].lastTs;
+      if (gap > maxGap) maxGap = gap;
+    }
+    return maxGap;
+  }
+
+  function analyzeDay(dateKey, events) {
+    const now = simNow();
+    const todayKey = dateKeyFromTs(now);
+    const isToday = dateKey === todayKey;
+    const total = events.length;
+    const max2h = max2HourWindow(events);
+    const lastTs = events.length ? events[events.length - 1].lastTs : null;
+    const gapSinceLast = lastTs && isToday ? now - lastTs : 0;
+    const maxGap = longestGapMs(events);
+
+    let level = 'watch';
+    let title = '记录中';
+    let text = '';
+
+    if (total === 0) {
+      level = 'watch';
+      title = '暂无胎动记录';
+      text = '当天还没有记录到有效胎动。可以点击圆球开始记录，或告诉 AI“宝宝动力”。';
+    } else if (isToday && gapSinceLast > NINETY_MIN_MS) {
+      level = 'warn';
+      title = '⚠️ 超过 90 分钟无有效胎动';
+      text = `当天已记录 ${total} 次有效胎动，但距离上一次已超过 90 分钟。胎儿可能有 20~40 分钟睡眠周期，可先休息后复测；若持续无胎动或明显减少，请及时联系产科医生。`;
+    } else if (max2h >= 10 && total >= 10) {
+      level = 'ok';
+      title = '✅ 当日胎动规律，达到常见参考标准';
+      text = `当天共 ${total} 次有效胎动，近 2 小时滑动窗口最高 ${max2h} 次（≥10 次为常见参考达标线）。分布整体平稳，继续按日常规律记录即可。`;
+    } else if (max2h < 10 && total > 0) {
+      level = 'watch';
+      title = '👀 胎动偏少 / 尚未达 2 小时 10 次参考线';
+      text = `当天有效胎动共 ${total} 次，滑动 2 小时最高 ${max2h} 次（参考线 ≥10 次）。如果平时明显比这个多、或持续偏少，建议继续观察并咨询产科医生。`;
+    } else {
+      level = 'watch';
+      title = '👀 正在观察中';
+      text = `当天共 ${total} 次有效胎动，滑动 2 小时最高 ${max2h} 次。`;
+    }
+
+    if (maxGap > 3 * 3600 * 1000 && total >= 5) {
+      text += ` 另外，当天出现过约 ${Math.round(maxGap / 3600000 * 10) / 10} 小时的长间隔，可留意宝宝作息。`;
+    }
+
+    return { level, title, text, total, max2h, maxGap, gapSinceLast, lastTs };
+  }
+
+  /* ================= UI 渲染 ================= */
+  function fmtTime(ts) {
+    const d = new Date(ts);
+    const p = n => String(n).padStart(2, '0');
+    return `${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+
+  function escapeHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function renderTop() {
+    const now = simNow();
+    const todayKey = dateKeyFromTs(now);
+    const todayEvents = getDayData(todayKey);
+    const total = todayEvents.length;
+
+    document.getElementById('todayCount').textContent = total;
+
+    const lastTs = todayEvents.length ? todayEvents[todayEvents.length - 1].lastTs : null;
+    const gap = lastTs ? now - lastTs : 0;
+    const max2h = max2HourWindow(todayEvents);
+
+    const st = document.getElementById('todayStatus');
+    if (total === 0) {
+      st.className = 'today-status st-watch';
+      st.textContent = '等待记录';
+    } else if (gap > NINETY_MIN_MS) {
+      st.className = 'today-status st-warn';
+      st.textContent = '超过 90 分钟无胎动';
+    } else if (max2h >= 10) {
+      st.className = 'today-status st-ok';
+      st.textContent = '近 2 小时参考达标';
+    } else {
+      st.className = 'today-status st-watch';
+      st.textContent = '记录中';
+    }
+
+    document.getElementById('simClockText').textContent = '模拟时间：' + new Date(now).toLocaleString('zh-CN', { hour12: false });
+  }
+
+  function renderCalendar() {
+    const now = simNow();
+    const nowDate = new Date(now);
+    const year = nowDate.getFullYear();
+    const month = nowDate.getMonth();
+    const todayKey = dateKeyFromTs(now);
+
+    document.getElementById('calMonthTitle').textContent = `${year} 年 ${month + 1} 月`;
+
+    const grid = document.getElementById('calGrid');
+    const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+    let html = weekdays.map(w => `<div class="cal-weekday">${w}</div>`).join('');
+
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    for (let i = 0; i < firstDay; i++) html += `<div class="cal-cell blank"></div>`;
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dt = new Date(year, month, d);
+      const key = dateKeyFromTs(dt.getTime());
+      const isFuture = dt.getTime() > now && key !== todayKey;
+      const events = state.days[key] || [];
+      const total = events.length;
+      const max2h = max2HourWindow(events);
+
+      let badgeClass = 'cb-none';
+      let badgeText = '·';
+      if (!isFuture && events.length > 0) {
+        if (total > 0 && max2h >= 10 && total >= 10) { badgeClass = 'cb-ok'; badgeText = total; }
+        else if (max2h < 10) { badgeClass = 'cb-mid'; badgeText = total; }
+        else { badgeClass = 'cb-mid'; badgeText = total; }
+      } else if (!isFuture && total === 0 && key < todayKey) {
+        badgeClass = 'cb-none'; badgeText = '·';
+      }
+
+      const cls = ['cal-cell'];
+      if (key === todayKey) cls.push('today');
+      if (key === selectedDateKey) cls.push('selected');
+
+      html += `<div class="${cls.join(' ')}" onclick="selectDate('${key}')">
+        <div class="cal-day">${d}</div>
+        <div class="cal-badge ${badgeClass}">${badgeText}</div>
+      </div>`;
+    }
+    grid.innerHTML = html;
+  }
+
+  function renderDetail() {
+    const now = simNow();
+    const todayKey = dateKeyFromTs(now);
+    const isToday = selectedDateKey === todayKey;
+    const events = getDayData(selectedDateKey);
+    const analysis = analyzeDay(selectedDateKey, events);
+
+    document.getElementById('selectedDateLabel').textContent = selectedDateKey + (isToday ? '（今天）' : '');
+
+    // 24h 曲线
+    const buckets = buildHourlyBuckets(events);
+    document.getElementById('hourlyChart').innerHTML = buildHourlyCurveSvg(buckets);
+    document.getElementById('peakWindowText').textContent = `滑动2小时最高：${analysis.max2h} 次`;
+
+    // 幅度图
+    document.getElementById('amplitudeChart').innerHTML = buildAmplitudeSvg(events);
+
+    // 分析
+    const titleEl = document.getElementById('analysisTitle');
+    const metricsEl = document.getElementById('analysisMetrics');
+    const textEl = document.getElementById('analysisText');
+    titleEl.textContent = analysis.title;
+    titleEl.style.color = analysis.level === 'ok' ? '#86efac' : analysis.level === 'warn' ? '#fca5a5' : '#fcd34d';
+    metricsEl.innerHTML = `
+      <span class="metric-pill">有效胎动：${analysis.total} 次</span>
+      <span class="metric-pill">滑动2小时最高：${analysis.max2h} 次</span>
+      ${analysis.lastTs ? `<span class="metric-pill">最后一次：${fmtTime(analysis.lastTs)}</span>` : ''}
+    `;
+    textEl.textContent = analysis.text;
+  }
+
+  function buildHourlyCurveSvg(buckets) {
+    const W = 360, H = 140, padL = 26, padR = 12, padT = 14, padB = 24;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const maxVal = Math.max(3, ...buckets);
+    const stepX = plotW / 11;
+
+    const pts = buckets.map((v, i) => {
+      const x = padL + i * stepX;
+      const y = padT + plotH - (v / maxVal) * plotH;
+      return [x, y];
+    });
+
+    let pathD = '';
+    pts.forEach((p, i) => {
+      if (i === 0) pathD += `M ${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+      else {
+        const prev = pts[i - 1];
+        const cx = (prev[0] + p[0]) / 2;
+        pathD += ` C ${cx.toFixed(1)} ${prev[1].toFixed(1)}, ${cx.toFixed(1)} ${p[1].toFixed(1)}, ${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+      }
+    });
+
+    const areaD = pathD + ` L ${pts[pts.length - 1][0].toFixed(1)} ${(padT + plotH).toFixed(1)} L ${pts[0][0].toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+
+    let grid = '';
+    for (let g = 0; g <= 3; g++) {
+      const y = padT + plotH - (g / 3) * plotH;
+      grid += `<line class="grid-line" x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" />`;
+      grid += `<text class="axis-label" x="${padL - 5}" y="${y + 3}" text-anchor="end">${Math.round((g / 3) * maxVal)}</text>`;
+    }
+
+    const xTicks = [0, 6, 12, 18, 24];
+    let xLabels = '';
+    xTicks.forEach(h => {
+      const idx = h / 2;
+      const x = padL + idx * stepX;
+      xLabels += `<text class="axis-label" x="${x}" y="${H - 6}" text-anchor="middle">${h}:00</text>`;
+    });
+
+    const dots = pts.map((p, i) => `<circle class="curve-dot" cx="${p[0]}" cy="${p[1]}" r="${buckets[i] > 0 ? 3.2 : 2}" />`).join('');
+
+    return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}">
+      <defs>
+        <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#38bdf8" stop-opacity=".65"/>
+          <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      ${grid}
+      <path class="curve-area" d="${areaD}" />
+      <path class="curve-line" d="${pathD}" />
+      ${dots}
+      ${xLabels}
+    </svg>`;
+  }
+
+  function buildAmplitudeSvg(events) {
+    const W = 360, H = 132, padL = 26, padR = 14, padT = 14, padB = 24;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    let content = '';
+    // y 轴幅度刻度 1~4
+    const ampLevels = [1, 2, 3, 4];
+    ampLevels.forEach(a => {
+      const y = padT + plotH - ((a - 1) / 3) * plotH;
+      content += `<line class="amp-axis-line" x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" opacity=".55"/>`;
+      content += `<text class="axis-label" x="${padL - 5}" y="${y + 3}" text-anchor="end">${a}</text>`;
+    });
+
+    // x 轴 0-24 小时
+    [0, 6, 12, 18, 24].forEach(h => {
+      const x = padL + (h / 24) * plotW;
+      content += `<text class="axis-label" x="${x}" y="${H - 6}" text-anchor="middle">${h}:00</text>`;
+      content += `<line class="grid-line" x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}" />`;
+    });
+
+    if (events.length === 0) {
+      content += `<text class="axis-label" x="${W / 2}" y="${H / 2 + 4}" text-anchor="middle">当日暂无有效胎动</text>`;
+    } else {
+      events.forEach(ev => {
+        const d = new Date(ev.lastTs);
+        const hour = d.getHours() + d.getMinutes() / 60;
+        const x = padL + (hour / 24) * plotW;
+        const amp = amplitudeFromClicks(ev.rawClicks || 1); // 1~4
+        const y = padT + plotH - ((amp - 1) / 3) * plotH;
+        const r = 3 + Math.min(4, (ev.rawClicks || 1) * 0.8);
+        content += `<line x1="${x}" y1="${padT + plotH}" x2="${x}" y2="${y}" stroke="rgba(96,165,250,.35)" stroke-width="2"/>`;
+        content += `<circle class="amp-dot" cx="${x}" cy="${y}" r="${r}"/>`;
+      });
+    }
+
+    return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}">${content}</svg>`;
+  }
+
+  function selectDate(key) {
+    selectedDateKey = key;
+    renderCalendar();
+    renderDetail();
+  }
+
+  /* ================= 交互 ================= */
+  function pulseBall() {
+    const btn = document.getElementById('ballBtn');
+    btn.classList.add('tapped');
+    setTimeout(() => btn.classList.remove('tapped'), 130);
+
+    const stage = btn.parentElement;
+    const ripple = document.createElement('div');
+    ripple.className = 'ripple';
+    stage.appendChild(ripple);
+    setTimeout(() => ripple.remove(), 600);
+  }
+
+  function handleTap(source = 'manual') {
+    const now = simNow();
+    const todayKey = dateKeyFromTs(now);
+    // 如果当前在看别的日期，点击后切回今天
+    if (selectedDateKey !== todayKey) {
+      selectedDateKey = todayKey;
+    }
+
+    pulseBall();
+    const res = backendRecordClick(source);
+
+    const fb = document.getElementById('tapFeedback');
+    if (res.merged) {
+      fb.className = 'tap-feedback merge';
+      fb.textContent = '⏱ 5 分钟内连续动作，已合并到同一次（幅度增加，有效次数不变）';
+    } else {
+      fb.className = 'tap-feedback';
+      fb.textContent = (source === 'ai' ? '🤖 AI 已记录：' : '✅ ') + '记下 1 次有效胎动';
+    }
+
+    renderAll();
+  }
+
+  function simulateAiTrigger() {
+    handleTap('ai');
   }
 
   function advanceMinutes(mins) {
     state.simOffsetMs = (state.simOffsetMs || 0) + mins * 60 * 1000;
+    // 确保快进后新日期有初始数据
+    ensureDaysData();
     saveState();
-    render();
+    renderAll();
     toast(`已快进 ${mins} 分钟`);
   }
 
-  function simulateMergedClicks() {
-    const t = nowMs();
-    // 连续记录 3 下：间隔几十秒，模拟连续胎动
-    state.clicks.push(t, t + 15000, t + 40000);
-    state.clicks.sort((a, b) => a - b);
+  function resetDemo() {
+    localStorage.removeItem(STORAGE_KEY);
+    state = defaultState();
+    selectedDateKey = dateKeyFromTs(simNow());
     saveState();
-    render();
-    toast('已模拟连续动 3 下，会合并为 1 次有效');
+    renderAll();
+    toast('已重置演示数据');
   }
-
-  function loadDemoScenario() {
-    const t = nowMs();
-    // 造最近 2 小时内 10 个有效动作，部分含合并点击
-    const arr = [];
-    for (let i = 0; i < 10; i++) {
-      const base = t - (110 - i * 10) * 60 * 1000; // 从 110 分钟前到 20 分钟前
-      arr.push(base);
-      if (i % 3 === 0) arr.push(base + 60 * 1000); // 部分动作多一次合并点击
-    }
-    state.clicks = arr.sort((a, b) => a - b);
-    saveState();
-    render();
-    toast('已加载近 2 小时 10 次有效动作演示数据');
-  }
-
-  function recordTap() {
-    const t = nowMs();
-    const prevClick = state.clicks.length ? state.clicks[state.clicks.length - 1] : null;
-    const merged = prevClick !== null && (t - prevClick) <= MERGE_WINDOW_MS;
-
-    state.clicks.push(t);
-    state.clicks.sort((a, b) => a - b);
-    saveState();
-    render();
-
-    const btn = document.getElementById('tapBtn');
-    btn.classList.add('tapped');
-    setTimeout(() => btn.classList.remove('tapped'), 120);
-
-    const fb = document.getElementById('tapFeedback');
-    if (merged) {
-      btn.classList.add('merged-flash');
-      setTimeout(() => btn.classList.remove('merged-flash'), 320);
-      fb.className = 'tap-feedback warn';
-      fb.textContent = '⏱ 距离上次不到 5 分钟，已合并到同一次连续胎动（不增加有效次数）';
-    } else {
-      fb.className = 'tap-feedback';
-      fb.textContent = '✅ 已记录为新的 1 次有效胎动';
-    }
-  }
-
-  function undoLastClick() {
-    if (state.clicks.length === 0) {
-      toast('没有可撤销的记录');
-      return;
-    }
-    state.clicks.pop();
-    saveState();
-    render();
-    toast('已撤销上一次点击');
-  }
-
-  // 将原始点击聚合为有效胎动（间隔 >5 分钟 开始新的一次）
-  function buildEffectiveGroups(clicks) {
-    const sorted = clicks.slice().sort((a, b) => a - b);
-    const groups = [];
-    for (const ts of sorted) {
-      if (groups.length === 0) {
-        groups.push({ startTs: ts, lastTs: ts, rawCount: 1 });
-      } else {
-        const g = groups[groups.length - 1];
-        if (ts - g.lastTs <= MERGE_WINDOW_MS) {
-          g.lastTs = ts;
-          g.rawCount++;
-        } else {
-          groups.push({ startTs: ts, lastTs: ts, rawCount: 1 });
-        }
-      }
-    }
-    return groups;
-  }
-
-  function fmtTime(ts) {
-    const d = new Date(ts);
-    const p = n => String(n).padStart(2, '0');
-    return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-  }
-
-  function fmtDateTime(ts) {
-    const d = new Date(ts);
-    const p = n => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-  }
-
-  function sameLocalDay(a, b) {
-    const da = new Date(a), db = new Date(b);
-    return da.getFullYear() === db.getFullYear() &&
-      da.getMonth() === db.getMonth() &&
-      da.getDate() === db.getDate();
-  }
-
-  function fmtAgo(ms) {
-    if (ms < 0) ms = 0;
-    const mins = Math.floor(ms / 60000);
-    if (mins < 1) return '不到 1 分钟';
-    if (mins < 60) return `${mins} 分钟`;
-    const h = Math.floor(mins / 60);
-    const m = mins % 60;
-    return m ? `${h} 小时 ${m} 分钟` : `${h} 小时`;
-  }
-
-  function render() {
-    const t = nowMs();
-    const clicks = state.clicks || [];
-    const groups = buildEffectiveGroups(clicks);
-
-    const effectiveIn2h = groups.filter(g => t - g.lastTs <= TWO_HOURS_MS && g.lastTs <= t).length;
-    const effectiveToday = groups.filter(g => sameLocalDay(g.lastTs, t) && g.lastTs <= t).length;
-    const rawToday = clicks.filter(ts => sameLocalDay(ts, t) && ts <= t).length;
-
-    document.getElementById('count2h').textContent = effectiveIn2h;
-    document.getElementById('countToday').textContent = effectiveToday;
-    document.getElementById('rawToday').textContent = rawToday;
-
-    const lastClick = clicks.length ? clicks[clicks.length - 1] : null;
-    const lastText = document.getElementById('lastMoveText');
-    const badge = document.getElementById('statusBadge');
-
-    if (!lastClick) {
-      lastText.textContent = '距上次胎动：暂无记录';
-      badge.className = 'status-badge st-watch';
-      badge.textContent = '等待记录';
-    } else {
-      const diff = t - lastClick;
-      lastText.textContent = '距上次胎动：' + fmtAgo(diff);
-
-      if (diff > NINETY_MIN_MS) {
-        badge.className = 'status-badge st-warn';
-        badge.textContent = '⚠️ 超过 90 分钟无胎动';
-      } else if (effectiveIn2h >= 10) {
-        badge.className = 'status-badge st-ok';
-        badge.textContent = '✅ 近 2 小时已达标（≥10 次）';
-      } else if (effectiveIn2h >= 6) {
-        badge.className = 'status-badge st-watch';
-        badge.textContent = '👀 继续观察中（' + effectiveIn2h + '/10）';
-      } else {
-        badge.className = 'status-badge st-watch';
-        badge.textContent = '记录中（' + effectiveIn2h + '/10）';
-      }
-    }
-
-    document.getElementById('simClockText').textContent = '当前模拟时间：' + fmtDateTime(t);
-
-    // 时间线：只显示最近的倒序
-    const tl = document.getElementById('timeline');
-    document.getElementById('timelineCount').textContent = `共 ${groups.length} 次有效`;
-    if (groups.length === 0) {
-      tl.innerHTML = '<div class="empty">还没有胎动记录，点上面的大按钮试试</div>';
-    } else {
-      const display = groups.slice().reverse().slice(0, 30);
-      tl.innerHTML = display.map(g => `
-        <div class="tl-item">
-          <div class="tl-left">
-            <span class="tl-dot"></span>
-            <span class="tl-time">${fmtTime(g.lastTs)}</span>
-            ${g.rawCount > 1 ? `<span class="tl-merge">合并了 ${g.rawCount} 次点击</span>` : ''}
-          </div>
-          <span class="muted">有效 1 次</span>
-        </div>
-      `).join('');
-    }
-
-    document.getElementById('undoBtn').disabled = clicks.length === 0;
-  }
-
-  document.getElementById('tapBtn').addEventListener('click', recordTap);
 
   let toastTimer = null;
   function toast(msg) {
@@ -561,7 +983,16 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
   }
 
-  render();
+  function renderAll() {
+    renderTop();
+    renderCalendar();
+    renderDetail();
+  }
+
+  document.getElementById('ballBtn').addEventListener('click', () => handleTap('manual'));
+
+  ensureDaysData();
+  renderAll();
 </script>
 </body>
 </html>
