@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>管理台 - 记忆助理</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --card: #111827;
+    --card2: #1e293b;
+    --border: #263244;
+    --text: #e5e7eb;
+    --muted: #94a3b8;
+    --primary: #3b82f6;
+    --primary-hover: #2563eb;
+    --danger: #ef4444;
+    --success: #22c55e;
+    --warn: #f59e0b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.5; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 14px 14px 40px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+  .title { font-size: 20px; font-weight: 700; }
+  .subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .top-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn { border: 1px solid var(--border); background: var(--card2); color: var(--text); padding: 8px 12px; border-radius: 9px; font-size: 13px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px; }
+  .btn:active { opacity: 0.85; }
+  .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+  .btn-danger { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
+  .btn-sm { padding: 5px 9px; min-height: 30px; font-size: 12px; border-radius: 7px; }
+  .tabs { display: flex; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 4px; margin-bottom: 14px; }
+  .tab { flex: 1; text-align: center; padding: 9px 8px; border-radius: 9px; font-size: 14px; color: var(--muted); cursor: pointer; user-select: none; }
+  .tab.active { background: var(--card2); color: var(--text); font-weight: 600; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .section-head h2 { font-size: 15px; margin: 0; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .invite-form { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .input { flex: 1; min-width: 150px; background: #0f172a; border: 1px solid var(--border); color: var(--text); border-radius: 9px; padding: 9px 11px; font-size: 14px; outline: none; }
+  .input:focus { border-color: var(--primary); }
+  .item { border-top: 1px solid var(--border); padding: 12px 0; }
+  .item:first-child { border-top: none; padding-top: 0; }
+  .item:last-child { padding-bottom: 0; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .badge-active { background: rgba(34, 197, 94, 0.15); color: #86efac; border: 1px solid rgba(34,197,94,.35); }
+  .badge-used { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border: 1px solid rgba(148,163,184,.3); }
+  .badge-expired { background: rgba(245, 158, 11, 0.15); color: #fcd34d; border: 1px solid rgba(245,158,11,.35); }
+  .badge-revoked { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border: 1px solid rgba(239,68,68,.35); }
+  .link-box { background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; font-size: 11px; color: #93c5fd; word-break: break-all; margin: 7px 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 9px; }
+  .user-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .user-name { font-weight: 600; font-size: 14px; }
+  .uid { font-size: 11px; color: var(--muted); margin-left: 6px; font-weight: 400; }
+  .empty { text-align: center; color: var(--muted); padding: 20px 10px; font-size: 13px; }
+  .toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(20px); background: #1f2937; border: 1px solid #374151; color: #f3f4f6; padding: 10px 15px; border-radius: 10px; font-size: 13px; opacity: 0; pointer-events: none; transition: .22s ease; z-index: 99; max-width: 90vw; text-align: center; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <div class="title">管理台</div>
+      <div class="subtitle">仅管理员可见</div>
+    </div>
+    <div class="top-actions">
+      <a class="btn" href="chat.html">← 返回聊天</a>
+      <a class="btn btn-primary" href="admin.html">进入我的后台</a>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" id="tab-invite" onclick="switchTab('invite')">邀请链接</div>
+    <div class="tab" id="tab-user" onclick="switchTab('user')">用户管理</div>
+  </div>
+
+  <div class="panel active" id="panel-invite">
+    <div class="card">
+      <div class="section-head">
+        <h2>生成一次性邀请链接</h2>
+        <span class="muted">7 天有效 · 用一次失效 · 可撤销</span>
+      </div>
+      <div class="invite-form">
+        <input class="input" id="inviteNote" placeholder="备注（可选，例如：给老婆）" maxlength="40">
+        <button class="btn btn-primary" onclick="createInvite()">生成邀请链接</button>
+      </div>
+      <div class="muted">打开链接注册即消耗；使用后该链接自动失效。</div>
+    </div>
+
+    <div class="card">
+      <div class="section-head">
+        <h2>邀请链接列表</h2>
+        <span class="muted" id="inviteCount"></span>
+      </div>
+      <div id="inviteList"><div class="empty">加载中...</div></div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-user">
+    <div class="card">
+      <div class="section-head">
+        <h2>用户列表</h2>
+        <span class="muted" id="userCount"></span>
+      </div>
+      <div id="userList"><div class="empty">加载中...</div></div>
+    </div>
+    <div class="card">
+      <div class="section-head"><h2>说明</h2></div>
+      <div class="muted">
+        · 重置密码后初始密码为 <b>111</b>。<br>
+        · “查看数据”进入该用户的 admin 页面。<br>
+        · 管理员 id=1 不允许重置。
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+  const API_BASE = '';
+  const token = localStorage.getItem('token');
+  if (!token) location.href = 'login.html';
+
+  function getUserId(t) { try { return JSON.parse(atob(t.split('.')[1])).userId; } catch (e) { return null; } }
+  if (Number(getUserId(token)) !== 1) {
+    alert('无权限：仅管理员可访问');
+    location.href = 'chat.html';
+  }
+
+  function toLoginExpired() {
+    localStorage.removeItem('token');
+    location.href = 'login.html?expired=1';
+  }
+
+  async function apiFetch(url, options = {}) {
+    const res = await fetch(API_BASE + url, {
+      ...options,
+      headers: {
+        ...(options.headers || {}),
+        Authorization: 'Bearer ' + token
+      }
+    });
+    if (res.status === 401) {
+      toLoginExpired();
+      throw new Error('unauthorized');
+    }
+    return res;
+  }
+
+  function fmt(ts) {
+    if (!ts) return '—';
+    const d = new Date(ts);
+    if (isNaN(d.getTime())) return ts;
+    const p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+
+  function escapeHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function effectiveStatus(inv) {
+    if (inv.status === 'revoked') return 'revoked';
+    if (inv.status === 'used' || inv.used_at) return 'used';
+    if (new Date(inv.expires_at).getTime() < Date.now()) return 'expired';
+    return 'active';
+  }
+
+  function statusBadge(st) {
+    if (st === 'active') return '<span class="badge badge-active">未使用</span>';
+    if (st === 'used') return '<span class="badge badge-used">已使用</span>';
+    if (st === 'expired') return '<span class="badge badge-expired">已过期</span>';
+    return '<span class="badge badge-revoked">已撤销</span>';
+  }
+
+  function inviteLink(tokenVal) {
+    return location.origin + '/login.html?invite=' + encodeURIComponent(tokenVal);
+  }
+
+  async function createInvite() {
+    const note = document.getElementById('inviteNote').value.trim();
+    try {
+      const res = await apiFetch('/api/manage/invites', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ note })
+      });
+      const d = await res.json();
+      if (!res.ok || d.error) throw new Error(d.error || ('HTTP ' + res.status));
+      document.getElementById('inviteNote').value = '';
+      toast('已生成邀请链接，7 天内有效，用一次后失效');
+      loadInvites();
+    } catch (e) {
+      if (e.message !== 'unauthorized') toast('生成失败：' + e.message);
+    }
+  }
+
+  function copyLink(tokenVal) {
+    const text = inviteLink(tokenVal);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => toast('链接已复制')).catch(() => fallbackCopy(text));
+    } else fallbackCopy(text);
+  }
+
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('链接已复制'); } catch (e) { toast('复制失败'); }
+    document.body.removeChild(ta);
+  }
+
+  async function revokeInvite(id) {
+    if (!confirm('确定撤销这条邀请链接？撤销后不能再注册。')) return;
+    try {
+      const res = await apiFetch('/api/manage/invites/revoke', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id })
+      });
+      const d = await res.json();
+      if (!res.ok || d.error) throw new Error(d.error || ('HTTP ' + res.status));
+      toast('已撤销');
+      loadInvites();
+    } catch (e) {
+      if (e.message !== 'unauthorized') toast('撤销失败：' + e.message);
+    }
+  }
+
+  async function loadInvites() {
+    const list = document.getElementById('inviteList');
+    try {
+      const res = await apiFetch('/api/manage/invites');
+      const d = await res.json();
+      const arr = d.invites || [];
+      document.getElementById('inviteCount').textContent = `共 ${arr.length} 条`;
+      if (arr.length === 0) {
+        list.innerHTML = '<div class="empty">还没有邀请链接</div>';
+        return;
+      }
+      list.innerHTML = arr.map(inv => {
+        const st = effectiveStatus(inv);
+        const remain = new Date(inv.expires_at).getTime() - Date.now();
+        const expireText = st === 'expired' ? '已过期' : (st === 'active' ? `剩余约 ${Math.max(1, Math.ceil(remain / 86400000))} 天` : '—');
+        return `
+          <div class="item">
+            <div class="row">
+              <div>
+                <div style="font-size:13px;font-weight:600;">${inv.note ? escapeHtml(inv.note) : '未填写备注'}</div>
+                <div class="meta">
+                  <span>${statusBadge(st)}</span>
+                  <span>创建：${fmt(inv.created_at)}</span>
+                  <span>到期：${fmt(inv.expires_at)}（${expireText}）</span>
+                  ${inv.used_by_user_id ? `<span>使用者 ID：${inv.used_by_user_id}</span>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="link-box">${escapeHtml(inviteLink(inv.token))}</div>
+            <div class="actions">
+              ${st === 'active' ? `
+                <button class="btn btn-sm btn-primary" onclick="copyLink('${escapeHtml(inv.token)}')">复制链接</button>
+                <button class="btn btn-sm btn-danger" onclick="revokeInvite(${inv.id})">撤销</button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    } catch (e) {
+      if (e.message !== 'unauthorized') list.innerHTML = '<div class="empty">加载失败：' + escapeHtml(e.message) + '</div>';
+    }
+  }
+
+  async function resetPassword(userId, username) {
+    if (!confirm(`确定将用户「${username}」的密码重置为 111？`)) return;
+    try {
+      const res = await apiFetch('/api/manage/users/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: userId })
+      });
+      const d = await res.json();
+      if (!res.ok || d.error) throw new Error(d.error || ('HTTP ' + res.status));
+      toast(`已将「${username}」密码重置为 111`);
+    } catch (e) {
+      if (e.message !== 'unauthorized') toast('重置失败：' + e.message);
+    }
+  }
+
+  function viewUserData(userId) {
+    location.href = 'admin.html?user_id=' + userId;
+  }
+
+  async function loadUsers() {
+    const list = document.getElementById('userList');
+    try {
+      const res = await apiFetch('/api/manage/users');
+      const d = await res.json();
+      const arr = d.users || [];
+      document.getElementById('userCount').textContent = `共 ${arr.length} 人`;
+      if (arr.length === 0) {
+        list.innerHTML = '<div class="empty">暂无用户</div>';
+        return;
+      }
+      list.innerHTML = arr.map(u => `
+        <div class="item">
+          <div class="user-line">
+            <div>
+              <span class="user-name">${escapeHtml(u.username)}</span>
+              <span class="uid">ID ${u.id}${Number(u.id) === 1 ? ' · 管理员' : ''}</span>
+              <div class="muted" style="margin-top:3px;">创建：${fmt(u.created_at)}</div>
+            </div>
+            <div class="actions" style="margin-top:0;">
+              <button class="btn btn-sm" onclick="viewUserData(${u.id})">查看数据</button>
+              ${Number(u.id) !== 1 ? `<button class="btn btn-sm btn-danger" onclick="resetPassword(${u.id}, '${escapeHtml(u.username)}')">重置密码为 111</button>` : ''}
+            </div>
+          </div>
+        </div>
+      `).join('');
+    } catch (e) {
+      if (e.message !== 'unauthorized') list.innerHTML = '<div class="empty">加载失败：' + escapeHtml(e.message) + '</div>';
+    }
+  }
+
+  function switchTab(name) {
+    document.getElementById('tab-invite').classList.toggle('active', name === 'invite');
+    document.getElementById('tab-user').classList.toggle('active', name === 'user');
+    document.getElementById('panel-invite').classList.toggle('active', name === 'invite');
+    document.getElementById('panel-user').classList.toggle('active', name === 'user');
+  }
+
+  let toastTimer = null;
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  loadInvites();
+  loadUsers();
+</script>
+</body>
+</html>
