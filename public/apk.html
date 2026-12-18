@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>APK 下载</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, sans-serif; background: #0f172a; color: #f8fafc; padding: 20px; min-height: 100vh; }
+    h1 { text-align: center; margin-bottom: 6px; font-size: 1.4rem; }
+    .subtitle { text-align: center; color: #94a3b8; font-size: 0.85rem; margin-bottom: 20px; }
+    .apk-list { max-width: 600px; margin: 0 auto; }
+    .apk-item { background: #1e293b; border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; border: 1px solid #334155; }
+    .apk-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+    .apk-name { font-weight: 600; font-size: 0.95rem; word-break: break-all; }
+    .apk-tag { display: inline-block; padding: 1px 6px; background: #334155; border-radius: 4px; font-size: 0.7rem; color: #cbd5e1; }
+    .apk-meta { color: #94a3b8; font-size: 0.78rem; margin-bottom: 8px; }
+    .apk-notes { color: #cbd5e1; font-size: 0.82rem; margin-bottom: 10px; white-space: pre-wrap; }
+    .apk-download { display: block; width: 100%; padding: 10px 14px; background: #2563eb; color: #fff; text-align: center; text-decoration: none; border-radius: 8px; font-size: 0.9rem; font-weight: 600; }
+    .apk-download:hover { background: #1d4ed8; }
+    .empty { text-align: center; color: #64748b; padding: 40px 20px; font-style: italic; }
+    .loading { text-align: center; color: #94a3b8; padding: 40px 20px; }
+    .error { text-align: center; color: #fca5a5; padding: 20px; background: #7f1d1d; border-radius: 10px; }
+    .back { text-align: center; margin-top: 20px; }
+    .back a { color: #60a5fa; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <h1>📦 APK 下载</h1>
+  <div class="subtitle">从 GitHub Releases 获取最新 APK</div>
+  <div id="list" class="apk-list">
+    <div class="loading">加载中...</div>
+  </div>
+  <div class="back"><a href="chat.html">← 返回聊天</a></div>
+  <script>
+    function formatSize(bytes) {
+      if (!bytes) return '';
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / 1024 / 1024).toFixed(2) + ' MB';
+    }
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    function formatDate(s) {
+      if (!s) return '';
+      return s.slice(0, 16).replace('T', ' ');
+    }
+    async function load() {
+      const el = document.getElementById('list');
+      try {
+        const res = await fetch('/api/apk/list');
+        if (!res.ok) {
+          el.innerHTML = '<div class="error">加载失败：HTTP ' + res.status + '</div>';
+          return;
+        }
+        const data = await res.json();
+        if (data.error) {
+          el.innerHTML = '<div class="error">加载失败：' + escapeHtml(data.error) + '</div>';
+          return;
+        }
+        if (!data.apks || data.apks.length === 0) {
+          el.innerHTML = '<div class="empty">还没有 APK。请在 GitHub Releases 上传 APK 后刷新。</div>';
+          return;
+        }
+        el.innerHTML = data.apks.map(a => `
+          <div class="apk-item">
+            <div class="apk-head">
+              <span class="apk-name">${escapeHtml(a.asset_name)}</span>
+              <span class="apk-tag">${escapeHtml(a.release_tag)}</span>
+            </div>
+            <div class="apk-meta">${formatSize(a.size)} · ${formatDate(a.published_at)} · ${escapeHtml(a.release_name)}</div>
+            ${a.notes ? '<div class="apk-notes">' + escapeHtml(a.notes) + '</div>' : ''}
+            <a class="apk-download" href="${escapeHtml(a.download_url)}">⬇ 下载 APK</a>
+          </div>
+        `).join('');
+      } catch (e) {
+        el.innerHTML = '<div class="error">加载异常：' + escapeHtml(e.message || e) + '</div>';
+      }
+    }
+    load();
+  </script>
+</body>
+</html>
