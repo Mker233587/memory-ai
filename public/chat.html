@@ -68,6 +68,19 @@
     if (!token) location.href = 'login.html';
     let lastUserText = '';
 
+    // ===== TTS：Android 原生 TextToSpeech 桥接（App 里生效，浏览器里静默忽略） =====
+    window.__speakText = function(text) {
+      if (!text) return;
+      if (!window.AndroidTTS || typeof window.AndroidTTS.speak !== 'function') return;
+      const MAX = 300;
+      const toSpeak = text.length > MAX ? text.slice(0, MAX) + '……' : text;
+      try { window.AndroidTTS.speak(toSpeak); } catch (e) {}
+    };
+    window.__stopSpeaking = function() {
+      if (!window.AndroidTTS || typeof window.AndroidTTS.stop !== 'function') return;
+      try { window.AndroidTTS.stop(); } catch (e) {}
+    };
+
     function getUserId(t) { try { return JSON.parse(atob(t.split('.')[1])).userId; } catch (e) { return null; } }
     if (Number(getUserId(token)) === 1) document.getElementById('manageBtn').style.display = 'inline-block';
 
@@ -234,6 +247,7 @@
 
     let mediaRecorder = null, recordingChunks = [], isRecording = false, recordTimer = null;
     async function toggleMic() {
+      window.__stopSpeaking();
       if (isRecording) { stopRecording(); return; }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { alert('当前浏览器不支持录音'); return; }
       try {
@@ -277,6 +291,7 @@
     micBtn.onclick = toggleMic;
 
     b.onclick = async () => {
+      window.__stopSpeaking();
       if (pendingAttachments.some(a => a.status === 'loading')) { alert('附件还在解析中，请稍等'); return; }
       const readyAttachments = pendingAttachments.filter(a => a.status === 'done' && a.text);
       const t = m.value.trim();
@@ -298,7 +313,7 @@
         if (check401(res)) { l.remove(); return; }
         let d = {}; try { d = await res.json(); } catch (e) { d = { reply: '返回不是 JSON（HTTP ' + res.status + '）' }; }
         l.remove();
-        if (d.reply) { add(d.reply, 'assistant'); if (d.conversationId) cId = d.conversationId; }
+        if (d.reply) { add(d.reply, 'assistant'); if (d.conversationId) cId = d.conversationId; window.__speakText(d.reply); }
         else if (d.error) add('出错：' + d.error, 'assistant');
         else add('出错（HTTP ' + res.status + '）', 'assistant');
       } catch(e) { l.remove(); add('网络错误', 'assistant'); }
