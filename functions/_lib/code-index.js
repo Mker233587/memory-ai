@@ -1,4 +1,4 @@
-import { githubFetch, base64ToUtf8 } from './github.js';
+import { githubFetch, base64ToUtf8, listGithubRepos } from './github.js';
 import { CODE_EXTS, extractFunctions, extractFunctionBody } from './code-parse.js';
 
 export async function syncProjectCodeIndex(env, userId, projectId) {
@@ -113,4 +113,40 @@ export async function summarizeBatch(env, userId, projectId, filePath, limit = 5
   countSql += ' AND (ci.brief IS NULL OR ci.brief = "")';
   const remain = await env.DB.prepare(countSql).bind(...countBindings).first();
   return { processed: done.length, failed: failed.length, done, failed, remaining: remain?.n || 0 };
+}
+
+export async function syncAllProjectsFromGithub(env, userId, owner) {
+  const repos = await listGithubRepos(env, owner);
+  const created = [], synced = [], errors = [];
+
+  for (const repo of repos) {
+    try {
+      const existing = await env.DB.prepare(
+        'SELECT id FROM projects WHERE user_id = ? AND (repo_full_name = ? OR name = ?) LIMIT 1'
+      ).bind(userId, repo.full_name, repo.name).first();
+
+      let projectId;
+      if (existing) {
+        projectId = existing.id;
+        // 只补分支，不动 name / 摘要
+        await env.DB.prepare(
+          'UPDATE projects SET repo_branch = COALESCE(repo_branch, ?) WHERE id = ? AND user_id = ?'
+        ).bind(repo.default_branch, projectId, userId).run();
+      } else {
+        const r = await env.DB.prepare(
+          'INSERT INTO projects (user_id, name, repo_full_name, repo_branch, status) VALUES (?,?,?,?,?)'
+        ).bind(userId, repo.name, repo.full_name, repo.default_branch || 'main', '进行中').run();
+        projectId = r.meta.last_row_id;
+        created.push({ id: projectId, name: repo.name });
+      }
+
+      // 复用既有同步：内部有 brief 快照，不覆盖已有摘要
+      const stat = await syncProjectCodeIndex(env, userId, projectId);
+      synced.push({ id: projectId, name: repo.name, ...stat });
+    } catch (e) {
+      errors.push({ repo: repo.full_name, error: e.message });
+    }
+  }
+
+  return { total_repos: repos.length, created, synced, errors };
 }
