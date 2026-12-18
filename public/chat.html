@@ -85,14 +85,19 @@
     };
     window.__onTtsDone = function() {
       clearTimeout(window.__ttsFallback);
-      if (window.AndroidWake && window.AndroidWake.resume) window.AndroidWake.resume();
+      if (wakeTriggered && !isRecording) {
+      // 刚播完的是「我在」→ 开始录音
+        toggleMic();
+      } else {
+        if (window.AndroidWake && window.AndroidWake.resume) window.AndroidWake.resume();
+      }  
     };
 
     // ===== 唤醒钩子（Service 检测到唤醒词时调用） =====
     let wakeTriggered = false;
     window.__onWake = function() {
       if (!isRecording) {
-        wakeTriggered = true;
+        window.__speakText('我在');
         toggleMic();
       }
     };
