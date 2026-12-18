@@ -184,3 +184,29 @@ export async function deleteDraftBranch() {
 export async function mergeDraftToMain() {
   throw new Error('已取消草稿分支/PR 机制，修改已直接写入 main');
 }
+
+// 列出 GitHub 上的仓库（owner 为空时用 token 对应账户）
+export async function listGithubRepos(env, owner) {
+  const all = [];
+  const base = owner
+    ? `https://api.github.com/users/${encodeURIComponent(owner)}/repos`
+    : `https://api.github.com/user/repos`;
+  const headers = { 'Accept': 'application/vnd.github+json', 'User-Agent': 'memory-ai-assistant' };
+  if (env.GITHUB_TOKEN) headers['Authorization'] = `Bearer ${env.GITHUB_TOKEN}`;
+  for (let page = 1; page <= 5; page++) {
+    const res = await fetch(`${base}?per_page=100&sort=updated&page=${page}`, { headers });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`GitHub API ${res.status}: ${text.slice(0, 200)}`);
+    }
+    const repos = await res.json();
+    if (!Array.isArray(repos) || repos.length === 0) break;
+    all.push(...repos.map(r => ({
+      name: r.name,
+      full_name: r.full_name,
+      default_branch: r.default_branch || 'main'
+    })));
+    if (repos.length < 100) break;  // 最后一页
+  }
+  return all;
+}
