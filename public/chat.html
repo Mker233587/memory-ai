@@ -141,7 +141,7 @@
     function prepend(text, role) {
       const div = document.createElement('div');
       div.className = 'message ' + role;
-      div.textContent = text;
+      div.innerHTML = linkify(text);
       if (role === 'assistant') attachStyleActions(div, text);
       c.insertBefore(div, moreBtn.nextSibling);
     }
