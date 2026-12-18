@@ -119,10 +119,20 @@
       div.appendChild(bar);
     }
 
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    }
+    function linkify(text) {
+      return escapeHtml(text).replace(/https?:\/\/[^\s<>"']+/g, url => {
+        const clean = url.replace(/[.,;:!?)\]]+$/, '');
+        const tail = url.slice(clean.length);
+        return `<a href="${clean}" target="_blank" rel="noopener noreferrer">${clean}</a>${tail}`;
+      });
+    }
     function add(text, role, withActions = true) {
       const div = document.createElement('div');
       div.className = 'message ' + role;
-      div.textContent = text;
+      div.innerHTML = linkify(text);
       if (role === 'assistant' && withActions) attachStyleActions(div, text);
       c.appendChild(div);
       c.scrollTop = c.scrollHeight;
