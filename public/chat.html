@@ -56,6 +56,7 @@
     </div>
     <div class="input-tools">
       <button id="micBtn" class="tool-btn" title="语音输入">🎤 语音</button>
+      <button id="wakeBtn" class="tool-btn" title="唤醒监听（喊「小智」自动录音）">🔔 唤醒</button>
       <button id="fileBtn" class="tool-btn" title="上传文件">📎 文件</button>
       <button id="cameraBtn" class="tool-btn" title="拍照">📷 拍照</button>
     </div>
@@ -68,17 +69,32 @@
     if (!token) location.href = 'login.html';
     let lastUserText = '';
 
-    // ===== TTS：Android 原生 TextToSpeech 桥接（App 里生效，浏览器里静默忽略） =====
+    // ===== TTS（Android 原生桥接，浏览器里静默忽略） =====
     window.__speakText = function(text) {
       if (!text) return;
       if (!window.AndroidTTS || typeof window.AndroidTTS.speak !== 'function') return;
       const MAX = 300;
       const toSpeak = text.length > MAX ? text.slice(0, MAX) + '……' : text;
-      try { window.AndroidTTS.speak(toSpeak); } catch (e) {}
+      try { window.AndroidTTS.speak(toSpeak); } catch (e) { window.__onTtsDone && window.__onTtsDone(); return; }
+      clearTimeout(window.__ttsFallback);
+      window.__ttsFallback = setTimeout(() => window.__onTtsDone && window.__onTtsDone(), toSpeak.length * 200 + 10000);
     };
     window.__stopSpeaking = function() {
       if (!window.AndroidTTS || typeof window.AndroidTTS.stop !== 'function') return;
       try { window.AndroidTTS.stop(); } catch (e) {}
+    };
+    window.__onTtsDone = function() {
+      clearTimeout(window.__ttsFallback);
+      if (window.AndroidWake && window.AndroidWake.resume) window.AndroidWake.resume();
+    };
+
+    // ===== 唤醒钩子（Service 检测到唤醒词时调用） =====
+    let wakeTriggered = false;
+    window.__onWake = function() {
+      if (!isRecording) {
+        wakeTriggered = true;
+        toggleMic();
+      }
     };
 
     function getUserId(t) { try { return JSON.parse(atob(t.split('.')[1])).userId; } catch (e) { return null; } }
@@ -96,6 +112,7 @@
     const m = document.getElementById('m');
     const b = document.getElementById('b');
     const micBtn = document.getElementById('micBtn');
+    const wakeBtn = document.getElementById('wakeBtn');
     const fileBtn = document.getElementById('fileBtn');
     const cameraBtn = document.getElementById('cameraBtn');
     const fileInput = document.getElementById('fileInput');
@@ -245,11 +262,33 @@
     cameraBtn.onclick = () => cameraInput.click();
     cameraInput.onchange = async () => { const f = cameraInput.files && cameraInput.files[0]; cameraInput.value = ''; if (f) await handleFile(f); };
 
+    // 唤醒开关
+    let wakeEnabled = false;
+    wakeBtn.onclick = function() {
+      if (!window.AndroidWake) {
+        alert('唤醒监听仅在 App 内可用');
+        return;
+      }
+      if (wakeEnabled) {
+        window.AndroidWake.stop();
+        wakeEnabled = false;
+        wakeBtn.textContent = '🔔 唤醒';
+        wakeBtn.classList.remove('recording');
+      } else {
+        window.AndroidWake.start();
+        wakeEnabled = true;
+        wakeBtn.textContent = '🔕 监听中';
+        wakeBtn.classList.add('recording');
+        alert('已开启唤醒监听（唤醒词：小智）\n\n如果锁屏后不工作，请到手机「设置 → 应用 → 记忆助理 → 电池 → 允许后台运行/关闭省电模式」。');
+      }
+    };
+
     let mediaRecorder = null, recordingChunks = [], isRecording = false, recordTimer = null;
     async function toggleMic() {
       window.__stopSpeaking();
+      if (window.AndroidWake && window.AndroidWake.pause) window.AndroidWake.pause();
       if (isRecording) { stopRecording(); return; }
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { alert('当前浏览器不支持录音'); return; }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { alert('当前浏览器不支持录音'); wakeTriggered = false; return; }
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
@@ -272,20 +311,48 @@
         micBtn.textContent = '⏹ 停止';
         micBtn.classList.add('recording');
         recordTimer = setTimeout(() => { if (isRecording) stopRecording(); }, 60000);
-      } catch (e) { alert('无法开始录音：' + (e.message || e)); micBtn.textContent = '🎤 语音'; micBtn.classList.remove('recording'); isRecording = false; }
+      } catch (e) { alert('无法开始录音：' + (e.message || e)); micBtn.textContent = '🎤 语音'; micBtn.classList.remove('recording'); isRecording = false; wakeTriggered = false; if (window.AndroidWake && window.AndroidWake.resume) window.AndroidWake.resume(); }
     }
     function stopRecording() { if (!mediaRecorder || !isRecording) return; isRecording = false; try { mediaRecorder.stop(); } catch (e) { micBtn.textContent = '🎤 语音'; micBtn.classList.remove('recording'); micBtn.disabled = false; } }
     async function uploadAudio(blob) {
       try {
-        if (!blob || blob.size === 0) { alert('没有录到声音'); return; }
+        if (!blob || blob.size === 0) {
+          alert('没有录到声音');
+          wakeTriggered = false;
+          if (window.AndroidWake && window.AndroidWake.resume) window.AndroidWake.resume();
+          return;
+        }
         const fd = new FormData(); fd.append('audio', blob, 'voice.webm');
         const res = await fetch(API_BASE + '/api/asr', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fd });
-        if (check401(res)) return;
+        if (check401(res)) {
+          wakeTriggered = false;
+          if (window.AndroidWake && window.AndroidWake.resume) window.AndroidWake.resume();
+          return;
+        }
         const d = await res.json().catch(() => ({}));
         if (!res.ok || d.error) throw new Error(d.error || ('HTTP ' + res.status));
         const txt = (d.text || '').trim();
-        if (txt) { m.value = m.value ? (m.value.trim() + ' ' + txt) : txt; m.dispatchEvent(new Event('input')); m.focus(); } else alert('没有识别到语音内容');
-      } catch (e) { alert('语音识别失败：' + (e.message || e)); }
+        if (txt) {
+          if (wakeTriggered) {
+            wakeTriggered = false;
+            m.value = txt;
+            m.dispatchEvent(new Event('input'));
+            b.click();
+          } else {
+            m.value = m.value ? (m.value.trim() + ' ' + txt) : txt;
+            m.dispatchEvent(new Event('input'));
+            m.focus();
+          }
+        } else {
+          alert('没有识别到语音内容');
+          wakeTriggered = false;
+          if (window.AndroidWake && window.AndroidWake.resume) window.AndroidWake.resume();
+        }
+      } catch (e) {
+        alert('语音识别失败：' + (e.message || e));
+        wakeTriggered = false;
+        if (window.AndroidWake && window.AndroidWake.resume) window.AndroidWake.resume();
+      }
       finally { micBtn.disabled = false; micBtn.textContent = '🎤 语音'; micBtn.classList.remove('recording'); }
     }
     micBtn.onclick = toggleMic;
