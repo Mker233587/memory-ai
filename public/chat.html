@@ -96,6 +96,9 @@
         toggleMic();
       }
     };
+    window.__onWakeStartError = function(msg) {
+      alert('启动唤醒服务失败：' + msg);
+    };
 
     function getUserId(t) { try { return JSON.parse(atob(t.split('.')[1])).userId; } catch (e) { return null; } }
     if (Number(getUserId(token)) === 1) document.getElementById('manageBtn').style.display = 'inline-block';
