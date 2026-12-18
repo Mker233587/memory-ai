@@ -56,7 +56,7 @@
     </div>
     <div class="input-tools">
       <button id="micBtn" class="tool-btn" title="语音输入">🎤 语音</button>
-      <button id="wakeBtn" class="tool-btn" title="唤醒监听（喊「小智」自动录音）">🔔 唤醒</button>
+      <button id="wakeBtn" class="tool-btn" title="唤醒监听（喊「老伙计呀」自动录音）">🔔 唤醒</button>
       <button id="fileBtn" class="tool-btn" title="上传文件">📎 文件</button>
       <button id="cameraBtn" class="tool-btn" title="拍照">📷 拍照</button>
     </div>
@@ -86,19 +86,18 @@
     window.__onTtsDone = function() {
       clearTimeout(window.__ttsFallback);
       if (wakeTriggered && !isRecording) {
-      // 刚播完的是「我在」→ 开始录音
         toggleMic();
       } else {
         if (window.AndroidWake && window.AndroidWake.resume) window.AndroidWake.resume();
-      }  
+      }
     };
 
     // ===== 唤醒钩子（Service 检测到唤醒词时调用） =====
     let wakeTriggered = false;
     window.__onWake = function() {
       if (!isRecording) {
+        wakeTriggered = true;
         window.__speakText('我在');
-        toggleMic();
       }
     };
     window.__onWakeStartError = function(msg) {
@@ -287,7 +286,7 @@
         wakeEnabled = true;
         wakeBtn.textContent = '🔕 监听中';
         wakeBtn.classList.add('recording');
-        alert('已开启唤醒监听（唤醒词：小智）\n\n如果锁屏后不工作，请到手机「设置 → 应用 → 记忆助理 → 电池 → 允许后台运行/关闭省电模式」。');
+        alert('已开启唤醒监听（唤醒词：老伙计呀）\n\n如果锁屏后不工作，请到手机「设置 → 应用 → 记忆助理 → 电池 → 允许后台运行/关闭省电模式」。');
       }
     };
 
