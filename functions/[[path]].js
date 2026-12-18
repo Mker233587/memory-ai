@@ -98,6 +98,70 @@ export async function onRequest(context) {
     return json({ error: '无效操作' }, 400);
   }
 
+    // ===== APK 下载（不需要登录） =====
+  if (url.pathname === '/api/apk/list' && request.method === 'GET') {
+    const repos = (env.APK_REPOS || 'Mker233587/memory-ai-app')
+      .split(',').map(s => s.trim()).filter(Boolean);
+    const headers = { 'Accept': 'application/vnd.github+json', 'User-Agent': 'memory-ai-assistant' };
+    if (env.GITHUB_TOKEN) headers['Authorization'] = `Bearer ${env.GITHUB_TOKEN}`;
+    const apks = [];
+    const errors = [];
+    for (const repo of repos) {
+      try {
+        const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=10`, { headers });
+        if (!res.ok) { errors.push({ repo, status: res.status }); continue; }
+        const releases = await res.json();
+        for (const rel of releases) {
+          for (const asset of (rel.assets || [])) {
+            if (asset.name.toLowerCase().endsWith('.apk')) {
+              apks.push({
+                repo,
+                release_tag: rel.tag_name,
+                release_name: rel.name || rel.tag_name,
+                published_at: rel.published_at,
+                asset_name: asset.name,
+                size: asset.size,
+                notes: (rel.body || '').slice(0, 500),
+                download_url: `/api/apk/download?repo=${encodeURIComponent(repo)}&tag=${encodeURIComponent(rel.tag_name)}&name=${encodeURIComponent(asset.name)}`
+              });
+            }
+          }
+        }
+      } catch (e) { errors.push({ repo, error: e.message || String(e) }); }
+    }
+    apks.sort((a, b) => (b.published_at || '').localeCompare(a.published_at || ''));
+    return json({ apks, errors, count: apks.length, repos });
+  }
+
+  if (url.pathname === '/api/apk/download' && request.method === 'GET') {
+    const repo = url.searchParams.get('repo') || env.APK_REPOS || 'Mker233587/memory-ai-app';
+    const tag = url.searchParams.get('tag');
+    const name = url.searchParams.get('name');
+    if (!tag || !name) return new Response('missing tag or name', { status: 400 });
+    const headers = { 'Accept': 'application/vnd.github+json', 'User-Agent': 'memory-ai-assistant' };
+    if (env.GITHUB_TOKEN) headers['Authorization'] = `Bearer ${env.GITHUB_TOKEN}`;
+    try {
+      const relRes = await fetch(`https://api.github.com/repos/${repo}/releases/tags/${encodeURIComponent(tag)}`, { headers });
+      if (!relRes.ok) return new Response('release not found', { status: 404 });
+      const rel = await relRes.json();
+      const asset = (rel.assets || []).find(a => a.name === name);
+      if (!asset) return new Response('asset not found', { status: 404 });
+      const dlHeaders = { 'Accept': 'application/octet-stream', 'User-Agent': 'memory-ai-assistant' };
+      if (env.GITHUB_TOKEN) dlHeaders['Authorization'] = `Bearer ${env.GITHUB_TOKEN}`;
+      const dlRes = await fetch(asset.url, { headers: dlHeaders, redirect: 'follow' });
+      if (!dlRes.ok) return new Response('download failed: ' + dlRes.status, { status: 502 });
+      const respHeaders = {
+        'Content-Type': 'application/vnd.android.package-archive',
+        'Content-Disposition': `attachment; filename="${encodeURIComponent(asset.name)}"`,
+        'Cache-Control': 'public, max-age=3600'
+      };
+      if (asset.size) respHeaders['Content-Length'] = String(asset.size);
+      return new Response(dlRes.body, { headers: respHeaders });
+    } catch (e) {
+      return new Response('download error: ' + (e.message || e), { status: 502 });
+    }
+  }
+  
   const authHeader = request.headers.get('Authorization');
   if (!authHeader || !authHeader.startsWith('Bearer ')) return new Response('Unauthorized', { status: 401 });
   const userId = await verifyToken(authHeader.replace('Bearer ', ''), env.JWT_SECRET);
