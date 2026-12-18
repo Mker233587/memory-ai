@@ -1,5 +1,5 @@
 import { json, createToken, verifyToken, hashPassword, verifyPassword } from './_lib/auth.js';
-import { syncProjectCodeIndex, summarizeCodeIndex, summarizeBatch } from './_lib/code-index.js';
+import { syncProjectCodeIndex, summarizeCodeIndex, summarizeBatch, syncAllProjectsFromGithub } from './_lib/code-index.js';
 import { handleChat } from './_lib/chat.js';
 import { handleManage } from './_lib/manage.js';
 import { handleMedia } from './_lib/media.js';
@@ -181,7 +181,7 @@ export async function onRequest(context) {
     if (!isOwner) return json({ error: '无权限' }, 403);
     const { table, id, data } = await request.json();
     if (!table || !id || !data) return json({ error: '缺少参数' }, 400);
-    const allowed = ['persons','person_relations','person_attributes','events','preferences','projects','code_index','knowledge','decisions','assets','ai_personality','project_bug_logs'];
+    const allowed = ['persons','person_relations','person_attributes','events','preferences','projects','code_index','knowledge','decisions','assets','ai_personality','project_bug_logs','chat_history'];
     if (!allowed.includes(table)) return json({ error: '不允许' }, 403);
     const fields = Object.keys(data).filter(k => k !== 'id');
     if (!fields.length) return json({ error: '没有字段' }, 400);
@@ -226,6 +226,12 @@ export async function onRequest(context) {
     if (!isOwner) return json({ error: '无权限' }, 403);
     const { project_id } = await request.json();
     return json({ success: true, ...(await syncProjectCodeIndex(env, userId, project_id)) });
+  }
+  if (url.pathname === '/api/projects/sync-all' && request.method === 'POST') {
+    if (!isOwner) return json({ error: '无权限' }, 403);
+    let body = {}; try { body = await request.json(); } catch (e) {}
+    const owner = body.owner || 'Mker233587';
+    return json({ success: true, ...(await syncAllProjectsFromGithub(env, userId, owner)) });
   }
   if (url.pathname === '/api/code-index/summarize' && request.method === 'POST') {
     if (!isOwner) return json({ error: '无权限' }, 403);
