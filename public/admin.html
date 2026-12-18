@@ -116,6 +116,19 @@
     .chat-toast.show { opacity: 1; }
     .view-banner { background: rgba(59,130,246,.12); border: 1px solid rgba(59,130,246,.35); color: #93c5fd; padding: 8px 12px; border-radius: 8px; margin-bottom: 14px; font-size: 0.85rem; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
     .view-banner a { color: #60a5fa; }
+
+    /* ===== 新增（表格输入控件、审核按钮、消息操作按钮） ===== */
+    .cell-input { width: 100%; min-width: 56px; background: #0f172a; border: 1px solid #334155; color: #f8fafc; border-radius: 6px; padding: 4px 6px; font-size: 0.82rem; font-family: inherit; }
+    .cell-input:focus { outline: none; border-color: #3b82f6; }
+    .cell-textarea { width: 100%; min-width: 160px; min-height: 40px; background: #0f172a; border: 1px solid #334155; color: #f8fafc; border-radius: 6px; padding: 4px 6px; font-size: 0.82rem; font-family: inherit; resize: vertical; }
+    select.cell-input { min-width: 90px; }
+    .row-check, .table-check { width: 15px; height: 15px; accent-color: #3b82f6; cursor: pointer; }
+    button.btn-unverified { background: #b45309; color: #fde68a; border: 1px solid #f59e0b; }
+    button.btn-verified { background: #065f46; color: #a7f3d0; border: 1px solid #10b981; }
+    .sec-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .chat-message .msg-ops { display: flex; gap: 4px; margin-left: 6px; flex-shrink: 0; }
+    .chat-message .msg-ops button { padding: 2px 6px; font-size: 0.68rem; background: #334155; color: #cbd5e1; border: none; border-radius: 5px; cursor: pointer; }
+    .chat-message .msg-ops button.del { background: #7f1d1d; color: #fecaca; }
   </style>
 </head>
 <body>
@@ -169,6 +182,7 @@
 
     const chatState = { filter: '', selected: new Set(), collapsed: new Set(), data: [] };
     let currentData = null;
+    let state = {};
     let currentChatUserId = Number(currentUserId) || 1;
 
     const collapseState = JSON.parse(localStorage.getItem('admin_collapse') || '{}');
@@ -231,35 +245,6 @@
 
     function escapeHtml(s) {
       return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    }
-
-    function renderTable(title, rows, columns, tableName) {
-      if (!rows || rows.length === 0) return `<div class="section"><h2>${title} (0)</h2><div class="empty">暂无数据</div></div>`;
-      let html = `<div class="section"><h2>${title} (${rows.length})</h2><table><thead><tr>`;
-      columns.forEach(col => html += `<th>${col}</th>`);
-      html += `<th>操作</th></tr></thead><tbody>`;
-      rows.forEach(row => {
-        html += '<tr>';
-        columns.forEach(col => {
-          if (col === 'verified') {
-            const v = Number(row.verified) === 1;
-            html += `<td>
-              <span class="badge ${v ? 'active' : 'pending'}">${v ? '已审核' : '未审核'}</span>
-              <button class="small ${v ? 'danger' : ''}" onclick="toggleBind(${row.id}, ${v ? 0 : 1})">${v ? '取消审核' : '审核通过'}</button>
-            </td>`;
-          } else {
-            const editable = (col !== 'id' && col !== 'user_id') ? 'contenteditable="true"' : '';
-            html += `<td ${editable} data-col="${col}" data-id="${row.id}">${escapeHtml(row[col] ?? '')}</td>`;
-          }
-        });
-        html += `<td>
-          <button class="save-btn" data-id="${row.id}" data-table="${tableName}">保存</button>
-          <button class="delete-btn" data-id="${row.id}" data-table="${tableName}">删除</button>
-        </td>`;
-        html += '</tr>';
-      });
-      html += '</tbody></table></div>';
-      return html;
     }
 
     async function toggleBind(personId, verified) {
@@ -482,6 +467,24 @@
       } catch(e) { if (e.message !== 'unauthorized') { alert('网络错误'); btn.disabled = false; btn.textContent = orig; } }
     }
 
+    async function syncAllProjects(btn) {
+      if (!confirm('将按 GitHub 账号 Mker233587 下的全部仓库同步项目（以仓库名为项目名，新建不存在的项目，已有项目只同步内容不覆盖摘要）。继续？')) return;
+      btn.disabled = true; const orig = btn.textContent; btn.textContent = '同步中...';
+      try {
+        const res = await apiFetch('/api/projects/sync-all', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ owner: 'Mker233587' })
+        });
+        const data = await res.json();
+        if (data.success) {
+          let msg = `同步完成：共 ${data.total_repos} 个仓库\n新建项目 ${data.created.length} 个，同步 ${data.synced.length} 个`;
+          if (data.errors?.length) msg += `\n错误 ${data.errors.length} 个：\n` + data.errors.slice(0, 3).map(e => e.repo + ': ' + e.error).join('\n');
+          alert(msg); loadData();
+        } else { alert('同步失败：' + (data.error || '未知错误')); btn.disabled = false; btn.textContent = orig; }
+      } catch(e) { if (e.message !== 'unauthorized') { alert('网络错误'); btn.disabled = false; btn.textContent = orig; } }
+    }
+
     async function summarizeOne(id, btn) {
       btn.disabled = true; const orig = btn.textContent; btn.textContent = '生成中...';
       try {
@@ -554,6 +557,7 @@
       }
       else if (action === 'delete-project') await deleteProject(+e.target.dataset.projectId);
       else if (action === 'sync-project') await syncProject(+e.target.dataset.projectId, e.target);
+      else if (action === 'sync-all-projects') await syncAllProjects(e.target);
       else if (action === 'summarize-files') await summarizeProjectFiles(+e.target.dataset.projectId);
       else if (action === 'summarize-ci') await summarizeOne(+e.target.dataset.ciId, e.target);
       else if (action === 'delete-ci') await deleteCodeIndex(+e.target.dataset.ciId);
@@ -567,6 +571,261 @@
 
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
 
+    // ===== 表格：TABLE_DEFS 渲染体系（含多选、复制 JSON、审核按钮） =====
+    const TABLE_DEFS = [
+      { key: 'persons', title: '👤 人物（公共池）',
+        cols: [
+          { key: 'id', label: 'id' },
+          { key: 'user_id', label: 'user_id', type: 'user' },
+          { key: 'name', label: 'name' },
+          { key: 'nickname', label: 'nickname' },
+          { key: 'gender', label: 'gender' },
+          { key: 'birthday', label: 'birthday' },
+          { key: 'notes', label: 'notes', textarea: true },
+          { key: 'linked_user_id', label: 'linked_user_id', type: 'userNullable' },
+          { key: 'verified', label: 'verified', type: 'verified' },
+          { key: 'is_self', label: 'is_self' }
+        ]
+      },
+      { key: 'person_attributes', title: '🏷️ 人物属性',
+        cols: [
+          { key: 'id', label: 'id' },
+          { key: 'user_id', label: 'user_id', type: 'user' },
+          { key: 'person_id', label: 'person_id', type: 'person' },
+          { key: 'attr_name', label: 'attr_name' },
+          { key: 'attr_value', label: 'attr_value' },
+          { key: 'notes', label: 'notes', textarea: true },
+          { key: 'is_private', label: 'is_private', type: 'select', options: [{v:'1',t:'私有'},{v:'0',t:'公开'}] }
+        ]
+      },
+      { key: 'person_relations', title: '🔗 人物关系',
+        cols: [
+          { key: 'id', label: 'id' },
+          { key: 'user_id', label: 'user_id', type: 'user' },
+          { key: 'person_a_id', label: 'person_a_id', type: 'person' },
+          { key: 'person_b_id', label: 'person_b_id', type: 'person' },
+          { key: 'relation_type', label: 'relation_type' },
+          { key: 'a_to_b_labels', label: 'a_to_b_labels(JSON)' },
+          { key: 'b_to_a_labels', label: 'b_to_a_labels(JSON)' },
+          { key: 'notes', label: 'notes' },
+          { key: 'status', label: 'status', type: 'select', options: [{v:'active',t:'active'},{v:'inactive',t:'inactive'}] },
+          { key: 'source', label: 'source', type: 'select', options: [{v:'user',t:'user'},{v:'inferred',t:'inferred'},{v:'invite',t:'invite'}] }
+        ]
+      },
+      { key: 'events', title: '📅 事件',
+        cols: [
+          { key: 'id', label: 'id' },
+          { key: 'user_id', label: 'user_id', type: 'user' },
+          { key: 'title', label: 'title' },
+          { key: 'event_date', label: 'event_date' },
+          { key: 'type', label: 'type' },
+          { key: 'related_person_id', label: 'related_person_id' },
+          { key: 'reminder', label: 'reminder', type: 'select', options: [{v:'否',t:'否'},{v:'是',t:'是'}] },
+          { key: 'notes', label: 'notes', textarea: true }
+        ]
+      },
+      { key: 'preferences', title: '💡 偏好',
+        cols: [
+          { key: 'id', label: 'id' },
+          { key: 'user_id', label: 'user_id', type: 'user' },
+          { key: 'category', label: 'category' },
+          { key: 'attr_name', label: 'attr_name' },
+          { key: 'attr_value', label: 'attr_value' },
+          { key: 'notes', label: 'notes', textarea: true }
+        ]
+      },
+      { key: 'knowledge', title: '📚 知识库',
+        cols: [
+          { key: 'id', label: 'id' },
+          { key: 'user_id', label: 'user_id', type: 'user' },
+          { key: 'topic', label: 'topic' },
+          { key: 'content', label: 'content', textarea: true },
+          { key: 'source', label: 'source' },
+          { key: 'tags', label: 'tags' }
+        ]
+      },
+      { key: 'decisions', title: '✍️ 决策',
+        cols: [
+          { key: 'id', label: 'id' },
+          { key: 'user_id', label: 'user_id', type: 'user' },
+          { key: 'title', label: 'title' },
+          { key: 'reason', label: 'reason', textarea: true },
+          { key: 'date', label: 'date' },
+          { key: 'notes', label: 'notes' }
+        ]
+      },
+      { key: 'assets', title: '💰 资产',
+        cols: [
+          { key: 'id', label: 'id' },
+          { key: 'user_id', label: 'user_id', type: 'user' },
+          { key: 'name', label: 'name' },
+          { key: 'type', label: 'type' },
+          { key: 'detail', label: 'detail' },
+          { key: 'notes', label: 'notes' }
+        ]
+      },
+      { key: 'ai_personality', title: '🧠 个性规则',
+        cols: [
+          { key: 'id', label: 'id' },
+          { key: 'user_id', label: 'user_id', type: 'user' },
+          { key: 'rule_type', label: 'rule_type' },
+          { key: 'rule_content', label: 'rule_content', textarea: true },
+          { key: 'trigger_keywords', label: 'trigger_keywords' },
+          { key: 'source', label: 'source' },
+          { key: 'status', label: 'status', type: 'select', options: [{v:'active',t:'active'},{v:'candidate',t:'candidate'},{v:'disabled',t:'disabled'}] },
+          { key: 'scope', label: 'scope', type: 'select', options: [{v:'personal',t:'personal'},{v:'family',t:'family'}] },
+          { key: 'evidence', label: 'evidence' }
+        ]
+      }
+    ];
+
+    function renderDataTable(def) {
+      const rows = state[def.key] || [];
+      let html = `<div class="section" data-section="${def.key}">
+        <h2>
+          <span>${def.title} (${rows.length})</span>
+          <div class="sec-actions">
+            <button class="small secondary" onclick="copyTableAllJSON('${def.key}')">📋 复制全部JSON</button>
+            <button class="small" onclick="copyTableSelectedJSON('${def.key}')">📋 复制选中JSON</button>
+          </div>
+        </h2>`;
+      if (!rows.length) return html + `<div class="empty">暂无数据</div></div>`;
+
+      html += `<div style="overflow-x:auto;"><table><thead><tr>
+        <th><input type="checkbox" class="table-check" data-table="${def.key}" onchange="toggleTableAll('${def.key}', this.checked)"></th>`;
+      def.cols.forEach(c => { html += `<th>${c.label}</th>`; });
+      html += `<th>操作</th></tr></thead><tbody>`;
+
+      rows.forEach(row => {
+        html += `<tr data-table="${def.key}" data-id="${row.id}">`;
+        html += `<td><input type="checkbox" class="row-check" data-table="${def.key}" data-id="${row.id}" onchange="updateRowSelected('${def.key}')"></td>`;
+        def.cols.forEach(col => { html += `<td>${renderCell(def.key, row, col)}</td>`; });
+        html += `<td>
+          <button class="small save-btn" onclick="saveRow('${def.key}', ${row.id})">保存</button>
+          <button class="small delete-btn" onclick="deleteRow('${def.key}', ${row.id})">删除</button>
+        </td></tr>`;
+      });
+      html += `</tbody></table></div></div>`;
+      return html;
+    }
+
+    function renderCell(tableKey, row, col) {
+      const val = row[col.key] ?? '';
+      if (col.type === 'verified') {
+        const hasLink = row.linked_user_id !== null && row.linked_user_id !== undefined && String(row.linked_user_id).trim() !== '';
+        if (!hasLink) return `<span class="muted">—</span>`;
+        const verified = Number(row.verified) === 1;
+        return `<button class="small ${verified ? 'btn-verified' : 'btn-unverified'}" onclick="toggleVerified('${tableKey}', ${row.id})">${verified ? '已审核' : '未审核'}</button>`;
+      }
+      if (col.type === 'user') {
+        return `<select class="cell-input" data-col="${col.key}">` +
+          (state._users || []).map(u => `<option value="${u.id}" ${Number(val) === Number(u.id) ? 'selected' : ''}>${escapeHtml(u.username)}</option>`).join('') +
+          `</select>`;
+      }
+      if (col.type === 'userNullable') {
+        return `<select class="cell-input" data-col="${col.key}">
+          <option value="" ${val === null || val === '' ? 'selected' : ''}>未绑定</option>
+          ${(state._users || []).map(u => `<option value="${u.id}" ${Number(val) === Number(u.id) ? 'selected' : ''}>${escapeHtml(u.username)}</option>`).join('')}
+        </select>`;
+      }
+      if (col.type === 'person') {
+        return `<select class="cell-input" data-col="${col.key}">` +
+          (state.persons || []).map(p => `<option value="${p.id}" ${Number(val) === Number(p.id) ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('') +
+          `</select>`;
+      }
+      if (col.type === 'select') {
+        return `<select class="cell-input" data-col="${col.key}">` +
+          col.options.map(o => `<option value="${escapeHtml(o.v)}" ${String(val) === String(o.v) ? 'selected' : ''}>${escapeHtml(o.t)}</option>`).join('') +
+          `</select>`;
+      }
+      if (col.textarea) return `<textarea class="cell-textarea" data-col="${col.key}">${escapeHtml(val)}</textarea>`;
+      return `<input class="cell-input" data-col="${col.key}" value="${escapeHtml(val)}">`;
+    }
+
+    function updateRowSelected(tableKey) {
+      const checks = document.querySelectorAll(`.row-check[data-table="${tableKey}"]`);
+      const all = document.querySelector(`.table-check[data-table="${tableKey}"]`);
+      if (all) all.checked = checks.length > 0 && [...checks].every(c => c.checked);
+    }
+    function toggleTableAll(tableKey, checked) {
+      document.querySelectorAll(`.row-check[data-table="${tableKey}"]`).forEach(c => c.checked = checked);
+    }
+    function getSelectedRows(tableKey) {
+      const ids = new Set();
+      document.querySelectorAll(`.row-check[data-table="${tableKey}"]:checked`).forEach(c => ids.add(Number(c.dataset.id)));
+      return (state[tableKey] || []).filter(r => ids.has(Number(r.id)));
+    }
+    function copyTableSelectedJSON(tableKey) {
+      const rows = getSelectedRows(tableKey);
+      if (!rows.length) return alert('请先勾选要复制的行');
+      copyChatText(JSON.stringify(rows, null, 2)); showChatToast(`已复制选中 ${rows.length} 条 JSON`);
+    }
+    function copyTableAllJSON(tableKey) {
+      const rows = state[tableKey] || [];
+      if (!rows.length) return alert('暂无数据');
+      copyChatText(JSON.stringify(rows, null, 2)); showChatToast(`已复制全部 ${rows.length} 条 JSON`);
+    }
+
+    function normalizeValue(key, raw) {
+      if (raw === null || raw === undefined) return raw;
+      if (key === 'linked_user_id') {
+        if (String(raw).trim() === '') return null;
+        const n = Number(raw); return Number.isNaN(n) ? raw : n;
+      }
+      if (['id','user_id','person_id','person_a_id','person_b_id','is_private','is_self','related_person_id','project_id','related_bug_id'].includes(key)) {
+        if (String(raw).trim() === '') return null;
+        const n = Number(raw); return Number.isNaN(n) ? raw : n;
+      }
+      return raw;
+    }
+
+    async function saveRow(tableKey, originalId) {
+      const def = TABLE_DEFS.find(d => d.key === tableKey);
+      const tr = document.querySelector(`tr[data-table="${tableKey}"][data-id="${originalId}"]`);
+      if (!tr || !def) return;
+      const data = {};
+      def.cols.forEach(col => {
+        if (col.type === 'verified') return;
+        if (col.key === 'id') return;
+        const el = tr.querySelector(`[data-col="${col.key}"]`);
+        if (!el) return;
+        data[col.key] = normalizeValue(col.key, el.value);
+      });
+      try {
+        const res = await apiFetch('/api/admin/update', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ table: tableKey, id: originalId, data })
+        });
+        const result = await res.json();
+        if (result.success) { alert('更新成功'); loadData(); }
+        else alert('更新失败：' + (result.error || '未知错误'));
+      } catch(e) { if (e.message !== 'unauthorized') alert('网络错误'); }
+    }
+
+    async function deleteRow(tableKey, id) {
+      if (!confirm('确定要删除这条记录吗？此操作不可恢复。')) return;
+      try {
+        const res = await apiFetch('/api/admin/delete', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ table: tableKey, id })
+        });
+        const result = await res.json();
+        if (result.success) { alert('删除成功'); loadData(); }
+        else alert('删除失败：' + (result.error || '未知错误'));
+      } catch(e) { if (e.message !== 'unauthorized') alert('网络错误'); }
+    }
+
+    function toggleVerified(tableKey, id) {
+      const row = (state.persons || []).find(r => Number(r.id) === Number(id));
+      if (!row) return;
+      if (row.linked_user_id === null || row.linked_user_id === undefined || String(row.linked_user_id).trim() === '') {
+        return alert('未绑定账号，不能审核');
+      }
+      const newVal = Number(row.verified) === 1 ? 0 : 1;
+      toggleBind(id, newVal);
+    }
+
+    // ===== 对话记录（保持原版文本复制 + 新增编辑/删除/多选删除） =====
     function renderChatHistory(chatHistory) {
       const users = currentData?._users || [];
       const userOptions = users.map(u => `<option value="${u.id}" ${Number(u.id) === Number(currentChatUserId) ? 'selected' : ''}>${escapeHtml(u.username)} (ID ${u.id})</option>`).join('');
@@ -594,6 +853,7 @@
           <input type="text" id="chat-search" placeholder="🔍 搜索消息内容..." value="${escapeHtml(chatState.filter)}">
           <button id="chat-select-all-btn">全选可见 (0)</button>
           <button id="chat-clear-selection-btn" class="danger">清空选择</button>
+          <button id="chat-delete-selected-btn" class="danger">🗑 删除选中 (0)</button>
           <button id="chat-copy-selected-btn" class="primary" disabled>📋 复制选中 (0)</button>
           <button id="chat-copy-all-btn">📋 复制全部</button>
           <button id="chat-expand-all-btn">全部展开</button>
@@ -623,6 +883,8 @@
       if (selectAllBtn) { selectAllBtn.textContent = '全选可见 (' + visibleCount + ')'; selectAllBtn.disabled = visibleCount === 0; }
       const clearBtn = document.getElementById('chat-clear-selection-btn');
       if (clearBtn) clearBtn.disabled = chatState.selected.size === 0;
+      const delSelBtn = document.getElementById('chat-delete-selected-btn');
+      if (delSelBtn) { delSelBtn.textContent = '🗑 删除选中 (' + chatState.selected.size + ')'; delSelBtn.disabled = chatState.selected.size === 0; }
       const copySelBtn = document.getElementById('chat-copy-selected-btn');
       if (copySelBtn) { copySelBtn.textContent = '📋 复制选中 (' + chatState.selected.size + ')'; copySelBtn.disabled = chatState.selected.size === 0; }
       if (filtered.length === 0) { sessionsEl.innerHTML = '<div class="empty">没有找到匹配的消息</div>'; return; }
@@ -644,7 +906,12 @@
             '<input type="checkbox" class="chat-msg-check"' + (isSelected ? ' checked' : '') + '>' +
             '<div class="avatar">' + (isUser ? '我' : 'AI') + '</div>' +
             '<div class="content-wrap"><div class="meta"><span class="role-label">' + (isUser ? '用户' : '助手') + '</span><span>' + escapeHtml((m.created_at||'').slice(11,19)) + '</span><button class="copy-btn">复制</button></div>' +
-            '<div class="content">' + escapeHtml(m.content) + '</div></div></div>';
+            '<div class="content">' + escapeHtml(m.content) + '</div></div>' +
+            '<div class="msg-ops">' +
+              '<button onclick="event.stopPropagation();editChatMsg(' + m.id + ')">编辑</button>' +
+              '<button class="del" onclick="event.stopPropagation();deleteChatMsg(' + m.id + ')">删除</button>' +
+            '</div>' +
+            '</div>';
         }).join('');
         return '<div class="chat-session' + (isCollapsed ? ' collapsed' : '') + (hasSelected ? ' has-selected' : '') + '" data-session="' + escapeHtml(session.session_id) + '">' +
           '<div class="chat-session-header"><input type="checkbox" class="chat-session-check"' + (sessionState === 'all' ? ' checked' : '') + '>' +
@@ -694,6 +961,7 @@
       const si = document.getElementById('chat-search'); if (si) si.addEventListener('input', e => { chatState.filter = e.target.value; renderChatSessionsHtml(); });
       const sa = document.getElementById('chat-select-all-btn'); if (sa) sa.addEventListener('click', () => { const q = chatState.filter.trim().toLowerCase(); chatState.data.forEach(s => s.messages.forEach(m => { const v = !q || (m.content || '').toLowerCase().includes(q); if (v) chatState.selected.add(msgKey(s.session_id, m.id)); })); renderChatSessionsHtml(); });
       const cb = document.getElementById('chat-clear-selection-btn'); if (cb) cb.addEventListener('click', () => { chatState.selected.clear(); renderChatSessionsHtml(); });
+      const dsel = document.getElementById('chat-delete-selected-btn'); if (dsel) dsel.addEventListener('click', () => deleteSelectedChat());
       const cs = document.getElementById('chat-copy-selected-btn'); if (cs) cs.addEventListener('click', () => copySelectedChat());
       const ca = document.getElementById('chat-copy-all-btn'); if (ca) ca.addEventListener('click', () => copyAllChat());
       const ea = document.getElementById('chat-expand-all-btn'); if (ea) ea.addEventListener('click', () => { chatState.collapsed.clear(); renderChatSessionsHtml(); });
@@ -718,25 +986,113 @@
     function fallbackCopyChat(text) { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch(e) {} document.body.removeChild(ta); }
     function showChatToast(msg) { const t = document.getElementById('chat-toast'); if (!t) return; t.textContent = msg; t.classList.add('show'); clearTimeout(t._timer); t._timer = setTimeout(() => t.classList.remove('show'), 1800); }
 
+    // ===== 对话编辑 / 删除 / 多选删除 =====
+    function findChatMsgById(id) {
+      for (const s of (chatState.data || [])) {
+        for (const m of (s.messages || [])) {
+          if (Number(m.id) === Number(id)) return m;
+        }
+      }
+      return null;
+    }
+
+    async function refreshChat() {
+      await loadChatHistory(currentChatUserId);
+      const area = document.getElementById('chat-history-area');
+      if (area) {
+        area.innerHTML = renderChatHistory(currentData.chat_history || []);
+        renderChatSessionsHtml();
+        bindChatToolbarEvents();
+      }
+    }
+
+    function editChatMsg(id) {
+      const m = findChatMsgById(id);
+      if (!m) return;
+      openModal(`<h3>编辑消息 #${id}</h3>
+        <textarea id="editChatText" style="width:100%;min-height:140px;background:#0f172a;border:1px solid #334155;color:#f8fafc;border-radius:8px;padding:8px;font-family:inherit;font-size:0.9rem;">${escapeHtml(m.content)}</textarea>
+        <div class="modal-actions">
+          <button class="secondary" onclick="closeModal()">取消</button>
+          <button class="primary" onclick="saveChatMsg(${id})">保存</button>
+        </div>`);
+    }
+
+    async function saveChatMsg(id) {
+      const ta = document.getElementById('editChatText');
+      if (!ta) return;
+      const newContent = ta.value.trim();
+      if (!newContent) { alert('内容不能为空'); return; }
+      try {
+        const res = await apiFetch('/api/admin/update', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ table: 'chat_history', id, data: { content: newContent } })
+        });
+        const d = await res.json();
+        if (d.success) { closeModal(); alert('已保存'); await refreshChat(); }
+        else alert('保存失败：' + (d.error || '未知错误'));
+      } catch(e) { if (e.message !== 'unauthorized') alert('网络错误'); }
+    }
+
+    async function deleteChatMsg(id) {
+      if (!confirm('确定删除这条对话消息？')) return;
+      try {
+        const res = await apiFetch('/api/admin/delete', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ table: 'chat_history', id })
+        });
+        const d = await res.json();
+        if (d.success) {
+          for (const s of (chatState.data || [])) {
+            for (const m of (s.messages || [])) {
+              if (Number(m.id) === Number(id)) chatState.selected.delete(msgKey(s.session_id, m.id));
+            }
+          }
+          alert('已删除'); await refreshChat();
+        } else alert('删除失败：' + (d.error || '未知错误'));
+      } catch(e) { if (e.message !== 'unauthorized') alert('网络错误'); }
+    }
+
+    async function deleteSelectedChat() {
+      if (chatState.selected.size === 0) return;
+      const count = chatState.selected.size;
+      if (!confirm(`确定删除选中的 ${count} 条消息？`)) return;
+      const ids = [];
+      for (const key of chatState.selected) {
+        const parts = key.split('::');
+        const msgId = Number(parts[parts.length - 1]);
+        if (!Number.isNaN(msgId)) ids.push(msgId);
+      }
+      let ok = 0, fail = 0;
+      for (const id of ids) {
+        try {
+          const res = await apiFetch('/api/admin/delete', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ table: 'chat_history', id })
+          });
+          const d = await res.json();
+          if (d.success) ok++; else fail++;
+        } catch(e) { if (e.message === 'unauthorized') return; fail++; }
+      }
+      chatState.selected.clear();
+      alert(`已删除 ${ok} 条${fail ? '，失败 ' + fail + ' 条' : ''}`);
+      await refreshChat();
+    }
+
     function render(data) {
       currentData = data;
+      state = data;
       let html = '';
 
-      const tables = [
-        { name: 'persons', title: '👤 人物（公共池）', cols: ['id','user_id','name','nickname','gender','birthday','notes','linked_user_id','verified','is_self'] },
-        { name: 'person_attributes', title: '🏷️ 人物属性', cols: ['id','user_id','person_id','attr_name','attr_value','notes','is_private'] },
-        { name: 'person_relations', title: '🔗 人物关系', cols: ['id','user_id','person_a_id','person_b_id','relation_type','a_to_b_labels','b_to_a_labels','notes','status','source'] },
-        { name: 'events', title: '📅 事件', cols: ['id','user_id','title','event_date','type','related_person_id','reminder','notes'] },
-        { name: 'preferences', title: '💡 偏好', cols: ['id','user_id','category','attr_name','attr_value','notes'] },
-        { name: 'knowledge', title: '📚 知识库', cols: ['id','user_id','topic','content','source','tags'] },
-        { name: 'decisions', title: '✍️ 决策', cols: ['id','user_id','title','reason','date','notes'] },
-        { name: 'assets', title: '💰 资产', cols: ['id','user_id','name','type','detail','notes'] },
-        { name: 'ai_personality', title: '🧠 个性规则', cols: ['id','user_id','rule_type','rule_content','trigger_keywords','source','status','scope','evidence'] }
-      ];
-      tables.forEach(t => { html += renderTable(t.title, data[t.name], t.cols, t.name); });
+      TABLE_DEFS.forEach(def => { html += renderDataTable(def); });
 
       html += `<div class="section">
-        <h2>📁 项目与代码 <button class="small" data-action="new-project">+ 新增项目</button></h2>
+        <h2>
+          <span>📁 项目与代码</span>
+          <span>
+            <button class="small" data-action="new-project">+ 新增项目</button>
+            <button class="small secondary" data-action="sync-all-projects">🔄 从GitHub同步全部项目</button>
+          </span>
+        </h2>
         ${renderProjectsTree(data.projects, data.code_index)}
       </div>`;
 
@@ -748,38 +1104,6 @@
       html += `<div id="chat-history-area">${renderChatHistory(data.chat_history)}</div>`;
 
       document.getElementById('content').innerHTML = html;
-
-      document.querySelectorAll('.save-btn').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          const id = btn.dataset.id; const table = btn.dataset.table;
-          const row = btn.closest('tr'); const cells = row.querySelectorAll('td[contenteditable="true"]');
-          const updateData = {}; cells.forEach(cell => { updateData[cell.dataset.col] = cell.innerText.trim(); });
-          try {
-            const res = await apiFetch('/api/admin/update', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ table, id, data: updateData })
-            });
-            const result = await res.json();
-            if (result.success) alert('更新成功'); else alert('更新失败：' + (result.error || '未知错误'));
-          } catch(e) { if (e.message !== 'unauthorized') alert('网络错误'); }
-        });
-      });
-      document.querySelectorAll('.delete-btn').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          if (!confirm('确定要删除这条记录吗？此操作不可恢复。')) return;
-          const id = btn.dataset.id; const table = btn.dataset.table;
-          try {
-            const res = await apiFetch('/api/admin/delete', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ table, id })
-            });
-            const result = await res.json();
-            if (result.success) { alert('删除成功'); loadData(); } else alert('删除失败：' + (result.error || '未知错误'));
-          } catch(e) { if (e.message !== 'unauthorized') alert('网络错误'); }
-        });
-      });
 
       renderChatSessionsHtml();
       bindChatToolbarEvents();
