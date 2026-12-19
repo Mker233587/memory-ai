@@ -157,13 +157,14 @@
       const $ = id => document.getElementById(id);
       const loginToken = localStorage.getItem('token') || '';
       const authHint = $('authHint');
-      if (loginToken) {
-        authHint.textContent = '✅ 已登录，使用登录状态鉴权';
-        authHint.className = 'auth-hint';
-      } else {
-        authHint.textContent = '⚠️ 未检测到登录状态（localStorage.token），请先登录';
-        authHint.className = 'auth-hint warn';
+
+      if (!loginToken) {
+        const back = encodeURIComponent(location.pathname + location.search);
+        location.href = '/login?redirect=' + back;
+        return;
       }
+      authHint.textContent = '✅ 已登录，使用登录状态鉴权';
+      authHint.className = 'auth-hint';
 
       const setStatus = msg => { $('status').textContent = msg; };
       function authHeaders() {
@@ -278,8 +279,19 @@
 
       async function handleCopyImage(l) {
         try {
-          const res = await fetch(l.content);
-          const blob = await res.blob();
+          const res = await fetch('/api/debug-image/' + l.id, { headers: authHeaders() });
+          if (res.status === 401) {
+            const back = encodeURIComponent(location.pathname + location.search);
+            location.href = '/login?redirect=' + back;
+            return;
+          }
+          const d = await res.json();
+          if (!res.ok || !d.content) {
+            showToast('❌ 图片获取失败');
+            return;
+          }
+          const imgRes = await fetch(d.content);
+          const blob = await imgRes.blob();
           const pngBlob = await convertToPng(blob);
           await navigator.clipboard.write([
             new ClipboardItem({ 'image/png': pngBlob })
@@ -287,12 +299,7 @@
           showToast('✅ 图片已复制，去 DeepSeek 粘贴');
         } catch (err) {
           console.warn('图片复制失败:', err);
-          try {
-            window.open(l.content, '_blank');
-            showToast('⚠️ 已打开图片，右键复制');
-          } catch (e2) {
-            showToast('❌ 复制失败');
-          }
+          showToast('❌ 复制失败');
         }
       }
 
@@ -324,6 +331,11 @@
             method: 'DELETE',
             headers: authHeaders()
           });
+          if (res.status === 401) {
+            const back = encodeURIComponent(location.pathname + location.search);
+            location.href = '/login?redirect=' + back;
+            return;
+          }
           const d = await res.json().catch(() => ({}));
           if (res.ok && d.success !== false) {
             setStatus('已删除');
@@ -351,6 +363,11 @@
             headers: Object.assign({ 'Content-Type': 'text/plain' }, authHeaders()),
             body: text
           });
+          if (res.status === 401) {
+            const back = encodeURIComponent(location.pathname + location.search);
+            location.href = '/login?redirect=' + back;
+            return;
+          }
           const d = await res.json();
           if (res.ok && d.success) {
             setStatus('文本已上传');
@@ -406,6 +423,11 @@
               headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()),
               body: JSON.stringify({ dataUrl, tag: $('imgTag').value.trim() })
             });
+            if (res.status === 401) {
+              const back = encodeURIComponent(location.pathname + location.search);
+              location.href = '/login?redirect=' + back;
+              return;
+            }
             const d = await res.json();
             if (res.ok && d.success) {
               setStatus('图片已上传');
@@ -433,6 +455,11 @@
               headers: Object.assign({ 'Content-Type': 'text/plain' }, authHeaders()),
               body: text
             });
+            if (res.status === 401) {
+              const back = encodeURIComponent(location.pathname + location.search);
+              location.href = '/login?redirect=' + back;
+              return;
+            }
             const d = await res.json();
             if (res.ok && d.success) {
               setStatus('文件文本已上传');
@@ -463,6 +490,11 @@
         setStatus('加载中...');
         try {
           const res = await fetch('/api/debug-logs', { headers: authHeaders() });
+          if (res.status === 401) {
+            const back = encodeURIComponent(location.pathname + location.search);
+            location.href = '/login?redirect=' + back;
+            return;
+          }
           const d = await res.json();
           if (!res.ok) { setStatus('失败：' + (d.error || res.status)); return; }
           logs = d.logs || [];
