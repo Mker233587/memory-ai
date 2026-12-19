@@ -148,6 +148,17 @@
       alert('启动唤醒服务失败：' + msg);
     };
 
+    window.__onNativeDialog = function (asrText, aiReply) {
+      if (asrText) add(asrText, 'user');
+      if (aiReply) {
+        add(aiReply, 'assistant');
+        window.__speakText(aiReply);
+      }
+      // 原生已经调过 /chat 入库，这里刷新历史即可（避免重复）
+      historyOffset = 0; historyDone = false; c.innerHTML = ''; c.appendChild(moreBtn);
+      loadHistory();
+    };
+    
     function getUserId(t) { try { return JSON.parse(atob(t.split('.')[1])).userId; } catch (e) { return null; } }
     if (Number(getUserId(token)) === 1) document.getElementById('manageBtn').style.display = 'inline-block';
 
@@ -504,6 +515,9 @@
 
     m.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); b.click(); } };
     m.addEventListener('input', () => { m.style.height = 'auto'; m.style.height = Math.min(m.scrollHeight, 160) + 'px'; });
+    if (window.AndroidWake && window.AndroidWake.setToken) {
+      try { window.AndroidWake.setToken(token); } catch (e) {}
+    }
   </script>
 </body>
 </html>
