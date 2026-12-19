@@ -161,6 +161,53 @@ export async function onRequest(context) {
       return new Response('download error: ' + (e.message || e), { status: 502 });
     }
   }
+
+    // ===== 调试暂存（双鉴权：DEBUG_TOKEN 或 管理员登录 JWT） =====
+  if (url.pathname.startsWith('/api/debug-')) {
+    let authorized = false;
+    const dtoken = url.searchParams.get('token') || '';
+    if (env.DEBUG_TOKEN && dtoken === env.DEBUG_TOKEN) {
+      authorized = true;
+    }
+    if (!authorized) {
+      const ah = request.headers.get('Authorization');
+      if (ah && ah.startsWith('Bearer ')) {
+        try {
+          const uid = await verifyToken(ah.replace('Bearer ', ''), env.JWT_SECRET);
+          if (uid && Number(uid) === 1) authorized = true;
+        } catch (e) {}
+      }
+    }
+    if (!authorized) return json({ error: '无权限' }, 401);
+
+    if (url.pathname === '/api/debug-log' && request.method === 'POST') {
+      const text = await request.text();
+      if (!text || text.length > 500000) return json({ error: '内容为空或过大' }, 400);
+      const tag = url.searchParams.get('tag') || '';
+      await env.DB.prepare('INSERT INTO debug_logs (kind, content, tag) VALUES (?,?,?)').bind('text', text, tag).run();
+      return json({ success: true });
+    }
+
+    if (url.pathname === '/api/debug-image' && request.method === 'POST') {
+      let body = {};
+      try { body = await request.json(); } catch (e) {}
+      const dataUrl = String(body.dataUrl || '');
+      if (!dataUrl.startsWith('data:image/')) return json({ error: '不是图片 dataUrl' }, 400);
+      if (dataUrl.length > 900000) return json({ error: '图片过大，压缩后重试' }, 413);
+      const tag = body.tag || '';
+      await env.DB.prepare('INSERT INTO debug_logs (kind, content, tag) VALUES (?,?,?)').bind('image', dataUrl, tag).run();
+      return json({ success: true });
+    }
+
+    if (url.pathname === '/api/debug-logs' && request.method === 'GET') {
+      const rows = (await env.DB.prepare(
+        'SELECT id, kind, content, tag, created_at FROM debug_logs ORDER BY id DESC LIMIT 50'
+      ).all()).results || [];
+      return json({ logs: rows });
+    }
+
+    return json({ error: 'Not Found' }, 404);
+  }
   
   const authHeader = request.headers.get('Authorization');
   if (!authHeader || !authHeader.startsWith('Bearer ')) return new Response('Unauthorized', { status: 401 });
