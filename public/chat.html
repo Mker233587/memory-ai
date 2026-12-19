@@ -69,12 +69,56 @@
     if (!token) location.href = 'login.html';
     let lastUserText = '';
 
+    // ===== TTS 文本清洗（markdown -> 可朗读纯文本） =====
+    function cleanForTTS(text) {
+      if (!text) return '';
+      let s = String(text);
+      // 1. 围栏代码块：删内容，替换为占位提示
+      s = s.replace(/```[\s\S]*?```/g, '（此处有一段代码）');
+      // 2. 图片：整段删除
+      s = s.replace(/!\[[^\]]*\]\([^)]*\)/g, '');
+      // 3. 链接：保留文字，删 URL
+      s = s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+      // 4. 行内代码：去反引号，保留内容
+      s = s.replace(/`([^`]*)`/g, '$1');
+      // 5. 表格：只念表头 + 共 N 行数据
+      const lines = s.split('\n');
+      const out = [];
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (/^\s*\|.*\|\s*$/.test(line) && /^\s*\|[\s:\-|]+\|\s*$/.test(lines[i + 1] || '')) {
+          const headers = line.split('|').slice(1, -1).map(x => x.trim()).filter(Boolean);
+          let j = i + 2, rows = 0;
+          while (j < lines.length && /^\s*\|.*\|\s*$/.test(lines[j])) { rows++; j++; }
+          out.push(headers.join('，') + '，共 ' + rows + ' 行数据');
+          i = j - 1;
+        } else {
+          out.push(line);
+        }
+      }
+      s = out.join('\n');
+      // 6. 标题 / 粗体 / 斜体 / 引用 / 列表 / 分隔线：去符号保留文字
+      s = s.replace(/^\s{0,3}#{1,6}\s+/gm, '');
+      s = s.replace(/\*\*([^*]*)\*\*/g, '$1');
+      s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1$2');
+      s = s.replace(/^\s{0,3}>\s?/gm, '');
+      s = s.replace(/^\s*[-*+]\s+/gm, '');
+      s = s.replace(/^\s*\d+\.\s+/gm, '');
+      s = s.replace(/^\s*([-*_]\s*){3,}$/gm, '');
+      // 7. emoji：删除
+      s = s.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '');
+      // 8. 压缩空白
+      s = s.replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim();
+      return s;
+    }
+
     // ===== TTS（Android 原生桥接，浏览器里静默忽略） =====
     window.__speakText = function(text) {
-      if (!text) return;
+      const cleaned = cleanForTTS(text);
+      if (!cleaned) return;
       if (!window.AndroidTTS || typeof window.AndroidTTS.speak !== 'function') return;
       const MAX = 300;
-      const toSpeak = text.length > MAX ? text.slice(0, MAX) + '……' : text;
+      const toSpeak = cleaned.length > MAX ? cleaned.slice(0, MAX) + '……' : cleaned;
       try { window.AndroidTTS.speak(toSpeak); } catch (e) { window.__onTtsDone && window.__onTtsDone(); return; }
       clearTimeout(window.__ttsFallback);
       window.__ttsFallback = setTimeout(() => window.__onTtsDone && window.__onTtsDone(), toSpeak.length * 200 + 10000);
