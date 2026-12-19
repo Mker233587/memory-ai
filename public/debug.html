@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>调试暂存</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, sans-serif; background: #0f172a; color: #f8fafc; padding: 16px; }
+    h1 { font-size: 1.3rem; margin-bottom: 12px; }
+    .card { background: #1e293b; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+    input[type="text"], textarea { width: 100%; background: #0f172a; border: 1px solid #334155; color: #f8fafc; border-radius: 8px; padding: 8px 10px; font-size: 0.9rem; font-family: inherit; }
+    textarea { min-height: 90px; resize: vertical; }
+    button { background: #2563eb; color: #fff; border: none; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; }
+    button.secondary { background: #475569; }
+    button:disabled { opacity: 0.5; }
+    .log-item { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+    .log-meta { color: #94a3b8; font-size: 0.75rem; margin-bottom: 6px; display: flex; gap: 10px; flex-wrap: wrap; }
+    .log-text { white-space: pre-wrap; word-break: break-all; font-size: 0.82rem; max-height: 300px; overflow: auto; font-family: ui-monospace, monospace; }
+    .log-img { max-width: 100%; border-radius: 6px; cursor: pointer; }
+    .empty { color: #64748b; font-style: italic; padding: 20px; text-align: center; }
+    .tag { background: #334155; padding: 1px 6px; border-radius: 4px; font-size: 0.7rem; }
+    #status { color: #94a3b8; font-size: 0.8rem; }
+    .auth-hint { color: #86efac; font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <h1>🐞 调试暂存</h1>
+
+  <div class="card">
+    <div class="row">
+      <input type="text" id="tokenInput" placeholder="DEBUG_TOKEN（已登录管理员可留空）" style="flex:1;min-width:200px;">
+      <button onclick="saveToken()">保存 token</button>
+      <button class="secondary" onclick="loadLogs()">刷新列表</button>
+    </div>
+    <div id="authInfo" class="auth-hint"></div>
+    <div id="status"></div>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size:1rem;margin-bottom:8px;">上传文本日志</h2>
+    <textarea id="textInput" placeholder="粘贴 logcat / 崩溃文本..."></textarea>
+    <div class="row" style="margin-top:8px;">
+      <input type="text" id="textTag" placeholder="标签（可选，如 wake-crash）" style="flex:1;min-width:150px;">
+      <button onclick="uploadText()">上传文本</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size:1rem;margin-bottom:8px;">上传截图</h2>
+    <div class="row">
+      <input type="file" id="imgInput" accept="image/*">
+      <input type="text" id="imgTag" placeholder="标签（可选）" style="flex:1;min-width:120px;">
+      <button onclick="uploadImage()">上传截图</button>
+    </div>
+    <div style="color:#94a3b8;font-size:0.78rem;">图片会压缩到 900KB 内再上传</div>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size:1rem;margin-bottom:8px;">最近 50 条</h2>
+    <div id="list"><div class="empty">点「刷新列表」加载</div></div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const loginToken = localStorage.getItem('token') || '';
+    let debugToken = localStorage.getItem('debug_token') || '';
+    $('tokenInput').value = debugToken;
+
+    if (loginToken) {
+      $('authInfo').textContent = '已检测到管理员登录状态，无需 DEBUG_TOKEN（DEBUG_TOKEN 仅 Termux curl 用）';
+    }
+
+    function saveToken() {
+      debugToken = $('tokenInput').value.trim();
+      localStorage.setItem('debug_token', debugToken);
+      $('status').textContent = 'token 已保存';
+    }
+
+    function setStatus(msg) { $('status').textContent = msg; }
+
+    function authHeaders() {
+      const h = {};
+      if (loginToken) h['Authorization'] = 'Bearer ' + loginToken;
+      return h;
+    }
+
+    function buildUrl(path, extraQuery) {
+      const q = [];
+      if (extraQuery) q.push(extraQuery);
+      if (!loginToken && debugToken) q.push('token=' + encodeURIComponent(debugToken));
+      return path + (q.length ? '?' + q.join('&') : '');
+    }
+
+    async function uploadText() {
+      const text = $('textInput').value;
+      if (!text.trim()) return setStatus('文本为空');
+      setStatus('上传中...');
+      try {
+        const url = buildUrl('/api/debug-log', 'tag=' + encodeURIComponent($('textTag').value.trim()));
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: Object.assign({ 'Content-Type': 'text/plain' }, authHeaders()),
+          body: text
+        });
+        const d = await res.json();
+        if (res.ok && d.success) { setStatus('文本已上传'); $('textInput').value = ''; loadLogs(); }
+        else setStatus('失败：' + (d.error || res.status));
+      } catch (e) { setStatus('异常：' + e.message); }
+    }
+
+    function compressToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const reader = new FileReader();
+        reader.onload = () => {
+          img.onload = () => {
+            const MAX_W = 1280;
+            const scale = Math.min(1, MAX_W / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            let quality = 0.85;
+            let url = canvas.toDataURL('image/jpeg', quality);
+            while (url.length > 800000 && quality > 0.3) {
+              quality -= 0.15;
+              url = canvas.toDataURL('image/jpeg', quality);
+            }
+            resolve(url);
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function uploadImage() {
+      const file = $('imgInput').files[0];
+      if (!file) return setStatus('请选择图片');
+      setStatus('压缩并上传中...');
+      try {
+        const dataUrl = await compressToDataUrl(file);
+        const url = buildUrl('/api/debug-image');
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()),
+          body: JSON.stringify({ dataUrl, tag: $('imgTag').value.trim() })
+        });
+        const d = await res.json();
+        if (res.ok && d.success) { setStatus('截图已上传'); $('imgInput').value = ''; loadLogs(); }
+        else setStatus('失败：' + (d.error || res.status));
+      } catch (e) { setStatus('异常：' + e.message); }
+    }
+
+    async function loadLogs() {
+      setStatus('加载中...');
+      try {
+        const url = buildUrl('/api/debug-logs');
+        const res = await fetch(url, { headers: authHeaders() });
+        const d = await res.json();
+        if (!res.ok) return setStatus('失败：' + (d.error || res.status));
+        const logs = d.logs || [];
+        if (!logs.length) { $('list').innerHTML = '<div class="empty">暂无记录</div>'; setStatus('加载完成（0 条）'); return; }
+        $('list').innerHTML = logs.map(l => {
+          const meta = `<div class="log-meta"><span>#${l.id}</span><span>${l.created_at || ''}</span><span class="tag">${l.kind}</span>${l.tag ? `<span class="tag">${escapeHtml(l.tag)}</span>` : ''}</div>`;
+          if (l.kind === 'image') {
+            return `<div class="log-item">${meta}<img class="log-img" src="${l.content}" onclick="window.open(this.src,'_blank')"></div>`;
+          }
+          return `<div class="log-item">${meta}<pre class="log-text">${escapeHtml(l.content)}</pre></div>`;
+        }).join('');
+        setStatus('加载完成（' + logs.length + ' 条）');
+      } catch (e) { setStatus('异常：' + e.message); }
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    loadLogs();
+  </script>
+</body>
+</html>
