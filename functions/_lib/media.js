@@ -19,8 +19,12 @@ export async function handleMedia(request, env, userId) {
       if (file.size > MAX_AUDIO_BYTES) return json({ error: '音频过大，最多 10MB' }, 413);
 
       const buf = await file.arrayBuffer();
-      const result = await env.AI.run('@cf/openai/whisper', {
-        audio: [...new Uint8Array(buf)]
+      const result = await env.AI.run('@cf/openai/whisper-large-v3-turbo', {
+        audio: [...new Uint8Array(buf)],
+        language: 'zh',
+        task: 'transcribe',
+        vad_filter: true,
+        beam_size: 5
       });
       const text = (result?.text || result?.transcription || '').trim();
       return json({ success: true, text });
