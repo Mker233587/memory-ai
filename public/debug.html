@@ -3,184 +3,493 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>调试暂存</title>
+  <title>交互暂存</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: -apple-system, sans-serif; background: #0f172a; color: #f8fafc; padding: 16px; }
-    h1 { font-size: 1.3rem; margin-bottom: 12px; }
-    .card { background: #1e293b; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
-    input[type="text"], textarea { width: 100%; background: #0f172a; border: 1px solid #334155; color: #f8fafc; border-radius: 8px; padding: 8px 10px; font-size: 0.9rem; font-family: inherit; }
-    textarea { min-height: 90px; resize: vertical; }
-    button { background: #2563eb; color: #fff; border: none; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; }
-    button.secondary { background: #475569; }
-    button:disabled { opacity: 0.5; }
-    .log-item { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
-    .log-meta { color: #94a3b8; font-size: 0.75rem; margin-bottom: 6px; display: flex; gap: 10px; flex-wrap: wrap; }
-    .log-text { white-space: pre-wrap; word-break: break-all; font-size: 0.82rem; max-height: 300px; overflow: auto; font-family: ui-monospace, monospace; }
-    .log-img { max-width: 100%; border-radius: 6px; cursor: pointer; }
-    .empty { color: #64748b; font-style: italic; padding: 20px; text-align: center; }
-    .tag { background: #334155; padding: 1px 6px; border-radius: 4px; font-size: 0.7rem; }
-    #status { color: #94a3b8; font-size: 0.8rem; }
-    .auth-hint { color: #86efac; font-size: 0.8rem; }
+    body {
+      font-family: -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: #0f172a; color: #f8fafc; padding: 16px; min-height: 100vh;
+      display: flex; justify-content: center; align-items: flex-start;
+    }
+    .app {
+      max-width: 720px; width: 100%; background: #1e293b; border-radius: 20px;
+      padding: 1.8rem 1.6rem; box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+    }
+    h1 {
+      font-size: 1.5rem; font-weight: 500; color: #f8fafc; letter-spacing: -0.01em;
+      margin-bottom: 1.2rem; display: flex; align-items: center; gap: 0.5rem;
+    }
+    h1::before { content: "⚡"; font-size: 1.8rem; }
+    .auth-hint { color: #86efac; font-size: 0.8rem; margin-bottom: 1rem; }
+    .auth-hint.warn { color: #fbbf24; }
+    .input-section { display: flex; flex-direction: column; gap: 1rem; margin-bottom: 2rem; }
+    .text-row { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+    .text-row input {
+      flex: 1 1 200px; background: #0f172a; border: 1px solid #334155; color: #f8fafc;
+      border-radius: 60px; padding: 0.9rem 1.2rem; font-size: 0.95rem; font-family: inherit;
+      outline: none; transition: border 0.15s, box-shadow 0.15s;
+    }
+    .text-row input:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.25); }
+    .text-row input::placeholder { color: #64748b; }
+    .text-row button {
+      background: #2563eb; border: none; color: white; font-weight: 500; padding: 0.9rem 1.8rem;
+      border-radius: 60px; font-size: 0.95rem; cursor: pointer; transition: background 0.15s, transform 0.1s;
+      white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      font-family: inherit;
+    }
+    .text-row button:hover { background: #3b82f6; }
+    .text-row button:active { transform: scale(0.97); }
+    .file-row { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; }
+    .file-btn {
+      background: #0f172a; border: 1px solid #334155; color: #f8fafc; padding: 0.9rem 1.6rem;
+      border-radius: 60px; font-size: 0.95rem; font-weight: 500; cursor: pointer;
+      transition: background 0.15s, border 0.15s; display: inline-flex; align-items: center; gap: 6px;
+      flex: 1 1 auto; justify-content: center; font-family: inherit;
+    }
+    .file-btn:hover { background: #1e293b; border-color: #475569; }
+    .tag-input {
+      background: #0f172a; border: 1px solid #334155; color: #f8fafc; border-radius: 60px;
+      padding: 0.9rem 1.2rem; font-size: 0.9rem; font-family: inherit; outline: none;
+      flex: 1 1 120px; min-width: 100px;
+    }
+    .tag-input:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.25); }
+    .tag-input::placeholder { color: #64748b; }
+    .list-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; margin-top: 0.5rem; }
+    .list-header h2 { font-size: 1.1rem; font-weight: 500; color: #e2e8f0; letter-spacing: -0.01em; }
+    .refresh-btn {
+      background: transparent; border: 1px solid #334155; color: #94a3b8; padding: 0.5rem 1.1rem;
+      border-radius: 40px; font-size: 0.85rem; font-weight: 500; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px; transition: background 0.15s, border 0.15s;
+      font-family: inherit;
+    }
+    .refresh-btn:hover { background: #334155; border-color: #475569; color: #f8fafc; }
+    .list-container {
+      background: #0f172a; border-radius: 16px; padding: 0.5rem; max-height: 400px; overflow-y: auto;
+      scrollbar-width: thin; scrollbar-color: #334155 #0f172a;
+    }
+    .list-container::-webkit-scrollbar { width: 6px; }
+    .list-container::-webkit-scrollbar-track { background: #0f172a; border-radius: 10px; }
+    .list-container::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+    .item {
+      display: flex; align-items: center; justify-content: space-between; background: #1e293b;
+      padding: 0.8rem 1.2rem; border-radius: 14px; margin-bottom: 0.5rem; border: 1px solid #334155;
+      transition: border 0.15s, background 0.15s;
+    }
+    .item:last-child { margin-bottom: 0; }
+    .item:hover { background: #253349; border-color: #475569; }
+    .item-info { display: flex; align-items: center; gap: 0.9rem; min-width: 0; flex: 1; }
+    .item-icon { font-size: 1.5rem; line-height: 1; flex-shrink: 0; }
+    .item-preview {
+      font-size: 0.9rem; color: #e2e8f0; white-space: nowrap; overflow: hidden;
+      text-overflow: ellipsis; max-width: 300px;
+    }
+    .item-type-badge {
+      font-size: 0.65rem; background: #1e3a5f; color: #7dd3fc; padding: 0.2rem 0.6rem;
+      border-radius: 30px; font-weight: 500; white-space: nowrap; margin-left: 0.3rem;
+    }
+    .item-tag-badge {
+      font-size: 0.65rem; background: #334155; color: #cbd5e1; padding: 0.2rem 0.6rem;
+      border-radius: 30px; font-weight: 500; white-space: nowrap; margin-left: 0.3rem;
+    }
+    .item-actions { display: flex; gap: 0.5rem; flex-shrink: 0; }
+    .item-actions button {
+      background: transparent; border: none; cursor: pointer; font-size: 1.1rem; padding: 6px 10px;
+      border-radius: 30px; transition: background 0.15s, color 0.15s; display: inline-flex;
+      align-items: center; justify-content: center; color: #94a3b8; font-family: inherit;
+    }
+    .item-actions button:hover { background: #334155; color: #f8fafc; }
+    .delete-btn:hover { background: #7f1d1d !important; color: #fecaca !important; }
+    .copy-btn:hover { background: #1e3a5f !important; color: #bae6fd !important; }
+    .empty-message { text-align: center; padding: 2rem 1rem; color: #64748b; font-size: 0.9rem; font-style: italic; }
+    .status-line { color: #94a3b8; font-size: 0.8rem; margin-top: 0.6rem; min-height: 1.2em; }
+    #fileInput { display: none; }
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #1e293b;
+      color: #f8fafc; padding: 0.6rem 1.4rem; border-radius: 40px; font-size: 0.85rem; font-weight: 500;
+      border: 1px solid #475569; box-shadow: 0 8px 20px rgba(0,0,0,0.4); z-index: 9999;
+      pointer-events: none; opacity: 0; transition: opacity 0.2s;
+    }
+    @media (max-width: 500px) {
+      .app { padding: 1.2rem 1rem; }
+      .text-row { flex-direction: column; }
+      .text-row button { width: 100%; }
+      .file-row { flex-direction: column; }
+      .item { flex-wrap: wrap; gap: 0.5rem; }
+      .item-info { width: 100%; }
+      .item-actions { margin-left: auto; }
+      .item-preview { max-width: 180px; }
+    }
   </style>
 </head>
 <body>
-  <h1>🐞 调试暂存</h1>
+  <div class="app">
+    <h1>交互暂存</h1>
+    <div id="authHint" class="auth-hint"></div>
 
-  <div class="card">
-    <div class="row">
-      <input type="text" id="tokenInput" placeholder="DEBUG_TOKEN（已登录管理员可留空）" style="flex:1;min-width:200px;">
-      <button onclick="saveToken()">保存 token</button>
-      <button class="secondary" onclick="loadLogs()">刷新列表</button>
+    <div class="input-section">
+      <div class="text-row">
+        <input type="text" id="textInput" placeholder="输入文本消息…" autocomplete="off" aria-label="文本消息">
+        <button id="uploadTextBtn" aria-label="上传文本">📤 上传</button>
+      </div>
+      <div class="file-row">
+        <input type="text" id="textTag" class="tag-input" placeholder="标签（可选）" aria-label="文本标签">
+      </div>
+      <div class="file-row">
+        <button class="file-btn" id="uploadFileBtn" aria-label="上传文件">📎 上传文件/图片</button>
+        <input type="text" id="imgTag" class="tag-input" placeholder="文件/图片标签（可选）" aria-label="文件标签">
+        <input type="file" id="fileInput" accept="*/*">
+      </div>
+      <div class="status-line" id="status"></div>
     </div>
-    <div id="authInfo" class="auth-hint"></div>
-    <div id="status"></div>
-  </div>
 
-  <div class="card">
-    <h2 style="font-size:1rem;margin-bottom:8px;">上传文本日志</h2>
-    <textarea id="textInput" placeholder="粘贴 logcat / 崩溃文本..."></textarea>
-    <div class="row" style="margin-top:8px;">
-      <input type="text" id="textTag" placeholder="标签（可选，如 wake-crash）" style="flex:1;min-width:150px;">
-      <button onclick="uploadText()">上传文本</button>
+    <div class="list-header">
+      <h2>📋 已暂存内容</h2>
+      <button class="refresh-btn" id="refreshBtn" aria-label="刷新列表">↻ 刷新</button>
     </div>
-  </div>
 
-  <div class="card">
-    <h2 style="font-size:1rem;margin-bottom:8px;">上传截图</h2>
-    <div class="row">
-      <input type="file" id="imgInput" accept="image/*">
-      <input type="text" id="imgTag" placeholder="标签（可选）" style="flex:1;min-width:120px;">
-      <button onclick="uploadImage()">上传截图</button>
+    <div class="list-container" id="listContainer">
+      <div class="empty-message">点「刷新」加载</div>
     </div>
-    <div style="color:#94a3b8;font-size:0.78rem;">图片会压缩到 900KB 内再上传</div>
-  </div>
-
-  <div class="card">
-    <h2 style="font-size:1rem;margin-bottom:8px;">最近 50 条</h2>
-    <div id="list"><div class="empty">点「刷新列表」加载</div></div>
   </div>
 
   <script>
-    const $ = id => document.getElementById(id);
-    const loginToken = localStorage.getItem('token') || '';
-    let debugToken = localStorage.getItem('debug_token') || '';
-    $('tokenInput').value = debugToken;
+    (function() {
+      const $ = id => document.getElementById(id);
+      const loginToken = localStorage.getItem('token') || '';
+      const authHint = $('authHint');
+      if (loginToken) {
+        authHint.textContent = '✅ 已登录，使用登录状态鉴权';
+        authHint.className = 'auth-hint';
+      } else {
+        authHint.textContent = '⚠️ 未检测到登录状态（localStorage.token），请先登录';
+        authHint.className = 'auth-hint warn';
+      }
 
-    if (loginToken) {
-      $('authInfo').textContent = '已检测到管理员登录状态，无需 DEBUG_TOKEN（DEBUG_TOKEN 仅 Termux curl 用）';
-    }
+      const setStatus = msg => { $('status').textContent = msg; };
+      function authHeaders() {
+        const h = {};
+        if (loginToken) h['Authorization'] = 'Bearer ' + loginToken;
+        return h;
+      }
 
-    function saveToken() {
-      debugToken = $('tokenInput').value.trim();
-      localStorage.setItem('debug_token', debugToken);
-      $('status').textContent = 'token 已保存';
-    }
+      function showToast(message) {
+        let toast = document.querySelector('.toast');
+        if (toast) toast.remove();
+        toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.textContent = message;
+        document.body.appendChild(toast);
+        requestAnimationFrame(() => { toast.style.opacity = '1'; });
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          setTimeout(() => { if (toast.parentNode) toast.remove(); }, 200);
+        }, 1600);
+      }
 
-    function setStatus(msg) { $('status').textContent = msg; }
+      let logs = [];
 
-    function authHeaders() {
-      const h = {};
-      if (loginToken) h['Authorization'] = 'Bearer ' + loginToken;
-      return h;
-    }
+      function renderList() {
+        const container = $('listContainer');
+        if (!logs.length) {
+          container.innerHTML = '<div class="empty-message">暂无记录，点「刷新」加载</div>';
+          return;
+        }
+        const fragment = document.createDocumentFragment();
+        for (let i = 0; i < logs.length; i++) {
+          const l = logs[i];
+          const isImage = l.kind === 'image';
+          const itemEl = document.createElement('div');
+          itemEl.className = 'item';
 
-    function buildUrl(path, extraQuery) {
-      const q = [];
-      if (extraQuery) q.push(extraQuery);
-      if (!loginToken && debugToken) q.push('token=' + encodeURIComponent(debugToken));
-      return path + (q.length ? '?' + q.join('&') : '');
-    }
+          const infoDiv = document.createElement('div');
+          infoDiv.className = 'item-info';
 
-    async function uploadText() {
-      const text = $('textInput').value;
-      if (!text.trim()) return setStatus('文本为空');
-      setStatus('上传中...');
-      try {
-        const url = buildUrl('/api/debug-log', 'tag=' + encodeURIComponent($('textTag').value.trim()));
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: Object.assign({ 'Content-Type': 'text/plain' }, authHeaders()),
-          body: text
-        });
-        const d = await res.json();
-        if (res.ok && d.success) { setStatus('文本已上传'); $('textInput').value = ''; loadLogs(); }
-        else setStatus('失败：' + (d.error || res.status));
-      } catch (e) { setStatus('异常：' + e.message); }
-    }
+          const iconSpan = document.createElement('span');
+          iconSpan.className = 'item-icon';
+          iconSpan.textContent = isImage ? '🖼️' : '📄';
+          infoDiv.appendChild(iconSpan);
 
-    function compressToDataUrl(file) {
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        const reader = new FileReader();
-        reader.onload = () => {
-          img.onload = () => {
-            const MAX_W = 1280;
-            const scale = Math.min(1, MAX_W / img.width);
-            const canvas = document.createElement('canvas');
-            canvas.width = Math.round(img.width * scale);
-            canvas.height = Math.round(img.height * scale);
-            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-            let quality = 0.85;
-            let url = canvas.toDataURL('image/jpeg', quality);
-            while (url.length > 800000 && quality > 0.3) {
-              quality -= 0.15;
-              url = canvas.toDataURL('image/jpeg', quality);
-            }
-            resolve(url);
-          };
-          img.onerror = reject;
-          img.src = reader.result;
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    }
-
-    async function uploadImage() {
-      const file = $('imgInput').files[0];
-      if (!file) return setStatus('请选择图片');
-      setStatus('压缩并上传中...');
-      try {
-        const dataUrl = await compressToDataUrl(file);
-        const url = buildUrl('/api/debug-image');
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()),
-          body: JSON.stringify({ dataUrl, tag: $('imgTag').value.trim() })
-        });
-        const d = await res.json();
-        if (res.ok && d.success) { setStatus('截图已上传'); $('imgInput').value = ''; loadLogs(); }
-        else setStatus('失败：' + (d.error || res.status));
-      } catch (e) { setStatus('异常：' + e.message); }
-    }
-
-    async function loadLogs() {
-      setStatus('加载中...');
-      try {
-        const url = buildUrl('/api/debug-logs');
-        const res = await fetch(url, { headers: authHeaders() });
-        const d = await res.json();
-        if (!res.ok) return setStatus('失败：' + (d.error || res.status));
-        const logs = d.logs || [];
-        if (!logs.length) { $('list').innerHTML = '<div class="empty">暂无记录</div>'; setStatus('加载完成（0 条）'); return; }
-        $('list').innerHTML = logs.map(l => {
-          const meta = `<div class="log-meta"><span>#${l.id}</span><span>${l.created_at || ''}</span><span class="tag">${l.kind}</span>${l.tag ? `<span class="tag">${escapeHtml(l.tag)}</span>` : ''}</div>`;
-          if (l.kind === 'image') {
-            return `<div class="log-item">${meta}<img class="log-img" src="${l.content}" onclick="window.open(this.src,'_blank')"></div>`;
+          const previewSpan = document.createElement('span');
+          previewSpan.className = 'item-preview';
+          if (isImage) {
+            previewSpan.textContent = '图片 #' + l.id + (l.tag ? ' · ' + l.tag : '');
+          } else {
+            const text = l.content || '';
+            previewSpan.textContent = text.length > 40 ? text.slice(0, 40) + '…' : text;
           }
-          return `<div class="log-item">${meta}<pre class="log-text">${escapeHtml(l.content)}</pre></div>`;
-        }).join('');
-        setStatus('加载完成（' + logs.length + ' 条）');
-      } catch (e) { setStatus('异常：' + e.message); }
-    }
+          infoDiv.appendChild(previewSpan);
 
-    function escapeHtml(s) {
-      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    }
+          const badge = document.createElement('span');
+          badge.className = 'item-type-badge';
+          badge.textContent = isImage ? '图片' : '文本';
+          infoDiv.appendChild(badge);
 
-    loadLogs();
+          if (l.tag) {
+            const tagBadge = document.createElement('span');
+            tagBadge.className = 'item-tag-badge';
+            tagBadge.textContent = l.tag;
+            infoDiv.appendChild(tagBadge);
+          }
+          itemEl.appendChild(infoDiv);
+
+          const actionsDiv = document.createElement('div');
+          actionsDiv.className = 'item-actions';
+
+          const copyBtn = document.createElement('button');
+          copyBtn.className = 'copy-btn';
+          copyBtn.setAttribute('aria-label', '复制');
+          copyBtn.textContent = '📋';
+          copyBtn.title = isImage ? '复制图片（电脑端 Cmd+V 粘贴）' : '复制文本';
+          copyBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (isImage) handleCopyImage(l);
+            else handleCopyText(l);
+          });
+          actionsDiv.appendChild(copyBtn);
+
+          const deleteBtn = document.createElement('button');
+          deleteBtn.className = 'delete-btn';
+          deleteBtn.setAttribute('aria-label', '删除');
+          deleteBtn.textContent = '🗑️';
+          deleteBtn.title = '删除条目';
+          deleteBtn.addEventListener('click', (e) => { e.stopPropagation(); handleDelete(l); });
+          actionsDiv.appendChild(deleteBtn);
+
+          itemEl.appendChild(actionsDiv);
+          fragment.appendChild(itemEl);
+        }
+        container.innerHTML = '';
+        container.appendChild(fragment);
+      }
+
+      async function handleCopyText(l) {
+        try {
+          await navigator.clipboard.writeText(l.content || '');
+          showToast('✅ 已复制，去粘贴');
+        } catch (err) {
+          try {
+            await navigator.clipboard.writeText(l.content || '');
+            showToast('✅ 已复制');
+          } catch (e2) {
+            showToast('❌ 复制失败，请检查浏览器权限');
+          }
+        }
+      }
+
+      async function handleCopyImage(l) {
+        try {
+          const res = await fetch(l.content);
+          const blob = await res.blob();
+          const pngBlob = await convertToPng(blob);
+          await navigator.clipboard.write([
+            new ClipboardItem({ 'image/png': pngBlob })
+          ]);
+          showToast('✅ 图片已复制，去 DeepSeek 粘贴');
+        } catch (err) {
+          console.warn('图片复制失败:', err);
+          try {
+            window.open(l.content, '_blank');
+            showToast('⚠️ 已打开图片，右键复制');
+          } catch (e2) {
+            showToast('❌ 复制失败');
+          }
+        }
+      }
+
+      function convertToPng(blob) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          const url = URL.createObjectURL(blob);
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width;
+            canvas.height = img.height;
+            canvas.getContext('2d').drawImage(img, 0, 0);
+            canvas.toBlob((pngBlob) => {
+              URL.revokeObjectURL(url);
+              if (pngBlob) resolve(pngBlob);
+              else reject(new Error('PNG 转换失败'));
+            }, 'image/png');
+          };
+          img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('图片加载失败')); };
+          img.src = url;
+        });
+      }
+
+      async function handleDelete(l) {
+        if (!confirm(`确定删除 #${l.id} 吗？`)) return;
+        setStatus('删除中...');
+        try {
+          const res = await fetch('/api/debug-log/' + l.id, {
+            method: 'DELETE',
+            headers: authHeaders()
+          });
+          const d = await res.json().catch(() => ({}));
+          if (res.ok && d.success !== false) {
+            setStatus('已删除');
+            showToast('🗑️ 已删除');
+            await loadLogs();
+          } else {
+            setStatus('删除失败：' + (d.error || res.status));
+            showToast('❌ 删除失败');
+          }
+        } catch (e) {
+          setStatus('删除异常：' + e.message);
+          showToast('❌ 删除异常');
+        }
+      }
+
+      async function uploadText() {
+        const text = $('textInput').value;
+        if (!text.trim()) { setStatus('文本为空'); showToast('✏️ 请输入文本'); return; }
+        setStatus('上传中...');
+        try {
+          const tag = $('textTag').value.trim();
+          const url = '/api/debug-log' + (tag ? '?tag=' + encodeURIComponent(tag) : '');
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: Object.assign({ 'Content-Type': 'text/plain' }, authHeaders()),
+            body: text
+          });
+          const d = await res.json();
+          if (res.ok && d.success) {
+            setStatus('文本已上传');
+            showToast('✅ 文本已暂存');
+            $('textInput').value = '';
+            $('textTag').value = '';
+            await loadLogs();
+          } else {
+            setStatus('失败：' + (d.error || res.status));
+            showToast('❌ 上传失败');
+          }
+        } catch (e) {
+          setStatus('异常：' + e.message);
+          showToast('❌ 上传异常');
+        }
+      }
+
+      function compressToDataUrl(file) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          const reader = new FileReader();
+          reader.onload = () => {
+            img.onload = () => {
+              const MAX_W = 1280;
+              const scale = Math.min(1, MAX_W / img.width);
+              const canvas = document.createElement('canvas');
+              canvas.width = Math.round(img.width * scale);
+              canvas.height = Math.round(img.height * scale);
+              canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+              let quality = 0.85;
+              let url = canvas.toDataURL('image/jpeg', quality);
+              while (url.length > 800000 && quality > 0.3) {
+                quality -= 0.15;
+                url = canvas.toDataURL('image/jpeg', quality);
+              }
+              resolve(url);
+            };
+            img.onerror = reject;
+            img.src = reader.result;
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      async function uploadFile(file) {
+        if (file.type.startsWith('image/')) {
+          setStatus('压缩并上传图片中...');
+          try {
+            const dataUrl = await compressToDataUrl(file);
+            const res = await fetch('/api/debug-image', {
+              method: 'POST',
+              headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()),
+              body: JSON.stringify({ dataUrl, tag: $('imgTag').value.trim() })
+            });
+            const d = await res.json();
+            if (res.ok && d.success) {
+              setStatus('图片已上传');
+              showToast('✅ 图片已暂存');
+              $('imgTag').value = '';
+              await loadLogs();
+            } else {
+              setStatus('失败：' + (d.error || res.status));
+              showToast('❌ 图片上传失败');
+            }
+          } catch (e) {
+            setStatus('异常：' + e.message);
+            showToast('❌ 图片上传异常');
+          }
+        } else {
+          setStatus('读取文件文本...');
+          try {
+            const text = await readFileAsText(file);
+            if (!text.trim()) { setStatus('文件内容为空'); showToast('⚠️ 文件无文本内容'); return; }
+            if (text.length > 500000) { setStatus('文件过大（>500KB文本）'); showToast('⚠️ 文件过大'); return; }
+            const tag = $('imgTag').value.trim();
+            const url = '/api/debug-log' + (tag ? '?tag=' + encodeURIComponent(tag) : '');
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: Object.assign({ 'Content-Type': 'text/plain' }, authHeaders()),
+              body: text
+            });
+            const d = await res.json();
+            if (res.ok && d.success) {
+              setStatus('文件文本已上传');
+              showToast('✅ 文件已暂存为文本');
+              $('imgTag').value = '';
+              await loadLogs();
+            } else {
+              setStatus('失败：' + (d.error || res.status));
+              showToast('❌ 文件上传失败');
+            }
+          } catch (e) {
+            setStatus('异常：' + e.message);
+            showToast('❌ 文件读取失败');
+          }
+        }
+      }
+
+      function readFileAsText(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error('读取失败'));
+          reader.readAsText(file);
+        });
+      }
+
+      async function loadLogs() {
+        setStatus('加载中...');
+        try {
+          const res = await fetch('/api/debug-logs', { headers: authHeaders() });
+          const d = await res.json();
+          if (!res.ok) { setStatus('失败：' + (d.error || res.status)); return; }
+          logs = d.logs || [];
+          renderList();
+          setStatus('加载完成（' + logs.length + ' 条）');
+        } catch (e) {
+          setStatus('异常：' + e.message);
+        }
+      }
+
+      $('uploadTextBtn').addEventListener('click', uploadText);
+      $('textInput').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); uploadText(); }
+      });
+
+      $('uploadFileBtn').addEventListener('click', () => $('fileInput').click());
+      $('fileInput').addEventListener('change', (e) => {
+        const files = e.target.files;
+        if (!files || !files.length) return;
+        for (let i = 0; i < files.length; i++) uploadFile(files[i]);
+        $('fileInput').value = '';
+      });
+
+      $('refreshBtn').addEventListener('click', () => { loadLogs(); showToast('🔄 列表已刷新'); });
+
+      loadLogs();
+    })();
   </script>
 </body>
 </html>
