@@ -162,15 +162,24 @@ export async function onRequest(context) {
     }
   }
 
-    // ===== 交互暂存（仅管理员 JWT） =====
+    // ===== 交互暂存（双鉴权：管理员 JWT 或 DEBUG_TOKEN） =====
   if (url.pathname.startsWith('/api/debug-')) {
-    const ah = request.headers.get('Authorization');
-    if (!ah || !ah.startsWith('Bearer ')) return json({ error: '未登录' }, 401);
-    let uid = null;
-    try { uid = await verifyToken(ah.replace('Bearer ', ''), env.JWT_SECRET); } catch (e) {}
-    if (!uid) return json({ error: '登录已失效' }, 401);
-    if (Number(uid) !== 1) return json({ error: '无权限' }, 403);
-
+    let authorized = false;
+    const dtoken = url.searchParams.get('token') || '';
+    if (env.DEBUG_TOKEN && dtoken === env.DEBUG_TOKEN) {
+      authorized = true;
+    }
+    if (!authorized) {
+      const ah = request.headers.get('Authorization');
+      if (ah && ah.startsWith('Bearer ')) {
+        try {
+          const uid = await verifyToken(ah.replace('Bearer ', ''), env.JWT_SECRET);
+          if (uid && Number(uid) === 1) authorized = true;
+        } catch (e) {}
+      }
+    }
+    if (!authorized) return json({ error: '无权限' }, 401);
+    
     if (url.pathname === '/api/debug-log' && request.method === 'POST') {
       const text = await request.text();
       if (!text || text.length > 500000) return json({ error: '内容为空或过大' }, 400);
