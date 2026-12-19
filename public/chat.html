@@ -316,8 +316,6 @@
         };
         mediaRecorder.start();
         isRecording = true;
-        mediaRecorder.start();
-        isRecording = true;
         micBtn.textContent = '⏹ 停止';
         micBtn.classList.add('recording');
         recordTimer = setTimeout(() => { if (isRecording) stopRecording(); }, 60000);
@@ -386,7 +384,8 @@
       if (!mediaRecorder || !isRecording) return;
       isRecording = false;
       stopSilenceDetect();
-      try { mediaRecorder.stop(); } catch (e) { micBtn.textContent = '🎤 语音'; micBtn.classList.remove('recording'); micBtn.disabled = false; } }
+      try { mediaRecorder.stop(); } catch (e) { micBtn.textContent = '🎤 语音'; micBtn.classList.remove('recording'); micBtn.disabled = false; }
+    }
     async function uploadAudio(blob) {
       try {
         if (!blob || blob.size === 0) {
