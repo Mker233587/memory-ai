@@ -298,7 +298,7 @@
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { alert('当前浏览器不支持录音'); wakeTriggered = false; return; }
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+        const types = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'];
         const mimeType = types.find(t => MediaRecorder.isTypeSupported(t));
         mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
         recordingChunks = [];
