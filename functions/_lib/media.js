@@ -19,8 +19,14 @@ export async function handleMedia(request, env, userId) {
       if (file.size > MAX_AUDIO_BYTES) return json({ error: '音频过大，最多 10MB' }, 413);
 
       const buf = await file.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      }
+      const audioBase64 = btoa(bin);
       const result = await env.AI.run('@cf/openai/whisper-large-v3-turbo', {
-        audio: [...new Uint8Array(buf)],
+        audio: audioBase64,
         language: 'zh',
         task: 'transcribe',
         vad_filter: true,
