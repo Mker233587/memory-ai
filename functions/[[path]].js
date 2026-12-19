@@ -192,7 +192,7 @@ export async function onRequest(context) {
 
     if (url.pathname === '/api/debug-logs' && request.method === 'GET') {
       const rows = (await env.DB.prepare(
-        'SELECT id, kind, content, tag, created_at FROM debug_logs ORDER BY id DESC LIMIT 50'
+        "SELECT id, kind, CASE WHEN kind = 'image' THEN '' ELSE content END AS content, tag, created_at FROM debug_logs ORDER BY id DESC LIMIT 30"
       ).all()).results || [];
       return json({ logs: rows });
     }
@@ -205,6 +205,17 @@ export async function onRequest(context) {
       return json({ success: true });
     }
 
+    const imgMatch = url.pathname.match(/^\/api\/debug-image\/(\d+)$/);
+    if (imgMatch && request.method === 'GET') {
+      const id = Number(imgMatch[1]);
+      if (!id) return json({ error: '缺少 id' }, 400);
+      const row = await env.DB.prepare(
+        "SELECT content FROM debug_logs WHERE id = ? AND kind = 'image' LIMIT 1"
+      ).bind(id).first();
+      if (!row) return json({ error: '图片不存在' }, 404);
+      return json({ content: row.content });
+    }
+    
     return json({ error: 'Not Found' }, 404);
   }  
   const authHeader = request.headers.get('Authorization');
