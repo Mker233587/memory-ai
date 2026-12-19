@@ -162,23 +162,14 @@ export async function onRequest(context) {
     }
   }
 
-    // ===== 调试暂存（双鉴权：DEBUG_TOKEN 或 管理员登录 JWT） =====
+    // ===== 交互暂存（仅管理员 JWT） =====
   if (url.pathname.startsWith('/api/debug-')) {
-    let authorized = false;
-    const dtoken = url.searchParams.get('token') || '';
-    if (env.DEBUG_TOKEN && dtoken === env.DEBUG_TOKEN) {
-      authorized = true;
-    }
-    if (!authorized) {
-      const ah = request.headers.get('Authorization');
-      if (ah && ah.startsWith('Bearer ')) {
-        try {
-          const uid = await verifyToken(ah.replace('Bearer ', ''), env.JWT_SECRET);
-          if (uid && Number(uid) === 1) authorized = true;
-        } catch (e) {}
-      }
-    }
-    if (!authorized) return json({ error: '无权限' }, 401);
+    const ah = request.headers.get('Authorization');
+    if (!ah || !ah.startsWith('Bearer ')) return json({ error: '未登录' }, 401);
+    let uid = null;
+    try { uid = await verifyToken(ah.replace('Bearer ', ''), env.JWT_SECRET); } catch (e) {}
+    if (!uid) return json({ error: '登录已失效' }, 401);
+    if (Number(uid) !== 1) return json({ error: '无权限' }, 403);
 
     if (url.pathname === '/api/debug-log' && request.method === 'POST') {
       const text = await request.text();
@@ -206,9 +197,16 @@ export async function onRequest(context) {
       return json({ logs: rows });
     }
 
+    const delMatch = url.pathname.match(/^\/api\/debug-log\/(\d+)$/);
+    if (delMatch && request.method === 'DELETE') {
+      const id = Number(delMatch[1]);
+      if (!id) return json({ error: '缺少 id' }, 400);
+      await env.DB.prepare('DELETE FROM debug_logs WHERE id = ?').bind(id).run();
+      return json({ success: true });
+    }
+
     return json({ error: 'Not Found' }, 404);
-  }
-  
+  }  
   const authHeader = request.headers.get('Authorization');
   if (!authHeader || !authHeader.startsWith('Bearer ')) return new Response('Unauthorized', { status: 401 });
   const userId = await verifyToken(authHeader.replace('Bearer ', ''), env.JWT_SECRET);
