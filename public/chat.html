@@ -305,6 +305,7 @@
         mediaRecorder.ondataavailable = e => { if (e.data && e.data.size > 0) recordingChunks.push(e.data); };
         mediaRecorder.onstop = async () => {
           clearTimeout(recordTimer);
+          stopSilenceDetect(); 
           stream.getTracks().forEach(t => t.stop());
           micBtn.classList.remove('recording');
           micBtn.textContent = '⏳ 识别中';
@@ -315,12 +316,77 @@
         };
         mediaRecorder.start();
         isRecording = true;
+        mediaRecorder.start();
+        isRecording = true;
+        micBtn.textContent = '⏹ 停止';
+        micBtn.classList.add('recording');
+        recordTimer = setTimeout(() => { if (isRecording) stopRecording(); }, 60000);
+
+        // 静音自动停止（仅唤醒触发时启用）
+        if (wakeTriggered) {
+          startSilenceDetect(stream);
+        }
         micBtn.textContent = '⏹ 停止';
         micBtn.classList.add('recording');
         recordTimer = setTimeout(() => { if (isRecording) stopRecording(); }, 60000);
       } catch (e) { alert('无法开始录音：' + (e.message || e)); micBtn.textContent = '🎤 语音'; micBtn.classList.remove('recording'); isRecording = false; wakeTriggered = false; if (window.AndroidWake && window.AndroidWake.resume) window.AndroidWake.resume(); }
     }
-    function stopRecording() { if (!mediaRecorder || !isRecording) return; isRecording = false; try { mediaRecorder.stop(); } catch (e) { micBtn.textContent = '🎤 语音'; micBtn.classList.remove('recording'); micBtn.disabled = false; } }
+
+    let silenceCtx = null, silenceRaf = null, silenceStart = 0;
+
+    function startSilenceDetect(stream) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        silenceCtx = new AudioCtx();
+        const source = silenceCtx.createMediaStreamSource(stream);
+        const analyser = silenceCtx.createAnalyser();
+        analyser.fftSize = 512;
+        source.connect(analyser);
+        const data = new Uint8Array(analyser.fftSize);
+        silenceStart = 0;
+        const THRESHOLD = 15;      // 音量阈值，可按环境调
+        const SILENCE_MS = 1500;   // 静音超过 1.5 秒自动停止
+
+        function tick() {
+          if (!isRecording || !silenceCtx) return;
+          analyser.getByteTimeDomainData(data);
+          let peak = 0;
+          for (let i = 0; i < data.length; i++) {
+            const v = Math.abs(data[i] - 128);
+            if (v > peak) peak = v;
+          }
+          if (peak < THRESHOLD) {
+            if (!silenceStart) silenceStart = Date.now();
+            if (Date.now() - silenceStart > SILENCE_MS) {
+              stopRecording();
+              return;
+            }
+          } else {
+            silenceStart = 0;
+          }
+          silenceRaf = requestAnimationFrame(tick);
+        }
+        silenceRaf = requestAnimationFrame(tick);
+      } catch (e) {
+        console.warn('静音检测启动失败:', e);
+      }
+    }
+
+    function stopSilenceDetect() {
+      if (silenceRaf) { cancelAnimationFrame(silenceRaf); silenceRaf = null; }
+      if (silenceCtx) {
+        try { silenceCtx.close(); } catch (e) {}
+        silenceCtx = null;
+      }
+      silenceStart = 0;
+    }
+    
+    function stopRecording() {
+      if (!mediaRecorder || !isRecording) return;
+      isRecording = false;
+      stopSilenceDetect();
+      try { mediaRecorder.stop(); } catch (e) { micBtn.textContent = '🎤 语音'; micBtn.classList.remove('recording'); micBtn.disabled = false; } }
     async function uploadAudio(blob) {
       try {
         if (!blob || blob.size === 0) {
