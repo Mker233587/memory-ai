@@ -226,7 +226,23 @@ export async function onRequest(context) {
     }
     
     return json({ error: 'Not Found' }, 404);
-  }  
+  }
+
+    // ===== 原生层免登录分支（共用 DEBUG_TOKEN）=====
+  let nativeAuthorized = false;
+  if (url.pathname === '/api/asr' || url.pathname === '/chat') {
+    const ah = request.headers.get('Authorization') || '';
+    if (env.DEBUG_TOKEN && ah === 'Bearer ' + env.DEBUG_TOKEN) {
+      nativeAuthorized = true;
+    }
+  }
+  if (nativeAuthorized && url.pathname === '/api/asr' && request.method === 'POST') {
+    return handleMedia(request, env, 1);
+  }
+  if (nativeAuthorized && url.pathname === '/chat' && request.method === 'POST') {
+    return handleChat(request, env, 1, waitUntil);
+  }
+  
   const authHeader = request.headers.get('Authorization');
   if (!authHeader || !authHeader.startsWith('Bearer ')) return new Response('Unauthorized', { status: 401 });
   const userId = await verifyToken(authHeader.replace('Bearer ', ''), env.JWT_SECRET);
