@@ -149,12 +149,8 @@
     };
 
     window.__onNativeDialog = function (asrText, aiReply) {
-      if (asrText) add(asrText, 'user');
-      if (aiReply) {
-        add(aiReply, 'assistant');
-        window.__speakText(aiReply);
-      }
-      // 原生已经调过 /chat 入库，这里刷新历史即可（避免重复）
+      // 原生 VoiceRecordService 已经调过 /chat 入库，也由它的 TTS 播报过了；
+      // 这里不再重复 add / __speakText，只刷新历史显示
       historyOffset = 0; historyDone = false; c.innerHTML = ''; c.appendChild(moreBtn);
       loadHistory();
     };
