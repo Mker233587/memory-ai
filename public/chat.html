@@ -222,6 +222,9 @@
         } else if (status === 'success') {
           setCiLight('success');
           stopCiPoll();
+          if (window.AndroidUpdate && typeof window.AndroidUpdate.checkUpdate === 'function') {
+            try { window.AndroidUpdate.checkUpdate(); } catch (e) {}
+          }
         } else if (status === 'failure') {
           setCiLight('failure');
           stopCiPoll();
