@@ -46,6 +46,19 @@
       if (!s) return '';
       return s.slice(0, 16).replace('T', ' ');
     }
+    function handleDownload(e, url, name) {
+      if (window.AndroidUpdate && typeof window.AndroidUpdate.downloadAndInstall === 'function') {
+        e.preventDefault();
+        const fullUrl = /^https?:\/\//.test(url) ? url : (location.origin + url);
+        try {
+          window.AndroidUpdate.downloadAndInstall(fullUrl, name || 'bentley.apk');
+        } catch (err) {
+          alert('下载失败：' + (err.message || err));
+        }
+        return false;
+      }
+      return true;
+    }
     async function load() {
       const el = document.getElementById('list');
       try {
@@ -71,7 +84,7 @@
             </div>
             <div class="apk-meta">${formatSize(a.size)} · ${formatDate(a.published_at)} · ${escapeHtml(a.release_name)}</div>
             ${a.notes ? '<div class="apk-notes">' + escapeHtml(a.notes) + '</div>' : ''}
-            <a class="apk-download" href="${escapeHtml(a.download_url)}">⬇ 下载 APK</a>
+            <a class="apk-download" href="${escapeHtml(a.download_url)}" onclick="return handleDownload(event, '${escapeHtml(a.download_url)}', '${escapeHtml(a.asset_name)}')">⬇ 下载 APK</a>
           </div>
         `).join('');
       } catch (e) {
