@@ -200,6 +200,14 @@
     async function refreshCiStatus(manual = false) {
       if (!isAdmin) return;
       try {
+        if (manual) {
+          try {
+            await fetch('/api/ci-status/reconcile', {
+              method: 'POST',
+              headers: { Authorization: 'Bearer ' + token }
+            });
+          } catch (e) {}
+        }
         const res = await fetch('/api/ci-status', { headers: { Authorization: 'Bearer ' + token } });
         if (check401(res)) return;
         const d = await res.json();
