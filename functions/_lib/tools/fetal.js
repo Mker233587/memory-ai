@@ -599,7 +599,8 @@ async function executeLogFetalMove(args, env, userId) {
 
 async function executeStartFetalTest(args, env, userId) {
   const backfill = !!(args && args.backfill);
-  const res = await startSession(env, userId, { backfill });
+  const backfillFromTs = args && args.backfill_from_ts ? Number(args.backfill_from_ts) : null;
+  const res = await startSession(env, userId, { backfill, backfillFromTs });
   if (res.error) return JSON.stringify({ success: false, error: res.error });
   if (res.need_pick) {
     return JSON.stringify({
@@ -680,7 +681,8 @@ export const fetalTool = {
           parameters: {
             type: 'object',
             properties: {
-              backfill: { type: 'boolean', description: '是否把刚才未归属的点击也算进这次测试' }
+              backfill: { type: 'boolean', description: '是否把刚才未归属的点击也算进这次测试' },
+              backfill_from_ts: { type: 'number', description: '可选，补开测试的起点毫秒时间戳，通常来自用户从候选列表里选的那条 clicked_at' }
             }
           }
         }
