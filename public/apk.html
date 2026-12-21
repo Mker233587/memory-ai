@@ -47,16 +47,22 @@
       return s.slice(0, 16).replace('T', ' ');
     }
     function handleDownload(e, url, name) {
-      if (window.AndroidUpdate && typeof window.AndroidUpdate.downloadAndInstall === 'function') {
+      const hasBridge = !!(window.AndroidUpdate && typeof window.AndroidUpdate.downloadAndInstall === 'function');
+      console.log('handleDownload hasBridge=' + hasBridge + ' url=' + url + ' name=' + name);
+      if (hasBridge) {
         e.preventDefault();
         const fullUrl = /^https?:\/\//.test(url) ? url : (location.origin + url);
         try {
-          window.AndroidUpdate.downloadAndInstall(fullUrl, name || 'bentley.apk');
+          const ret = window.AndroidUpdate.downloadAndInstall(fullUrl, name || 'bentley.apk');
+          console.log('downloadAndInstall ret=' + ret);
         } catch (err) {
-          alert('下载失败：' + (err.message || err));
+          console.log('downloadAndInstall err=' + (err && err.message ? err.message : err));
+          document.getElementById('list').insertAdjacentHTML('afterbegin',
+            '<div class="error">下载异常：' + escapeHtml(err && err.message ? err.message : String(err)) + '</div>');
         }
         return false;
       }
+      console.log('no AndroidUpdate bridge, fallback href');
       return true;
     }
     async function load() {
