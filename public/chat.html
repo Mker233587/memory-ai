@@ -257,7 +257,11 @@
       }
       return false;
     }
-    function logout() { localStorage.removeItem('token'); location.href = 'login.html'; }
+    function logout() {
+      if (!confirm('确定退出登录？')) return;
+      localStorage.removeItem('token');
+      location.href = 'login.html';
+    }
 
     let cId = null;
     let sessionId = Date.now().toString();
