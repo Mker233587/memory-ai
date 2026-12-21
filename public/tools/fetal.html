@@ -55,8 +55,10 @@
   .ball-sub{font-size:10px;opacity:.88}
   .ripple{position:absolute;width:156px;height:156px;border-radius:50%;border:2px solid rgba(125,211,252,.7);pointer-events:none;animation:rippleOut .55s ease-out forwards;z-index:1}
   @keyframes rippleOut{from{transform:scale(1);opacity:.85}to{transform:scale(1.42);opacity:0}}
-  .tap-feedback{min-height:20px;font-size:12px;color:#93c5fd;margin-top:2px}
-  .tap-feedback.merge{color:#fcd34d}
+  .tap-stats{margin-top:6px;display:flex;flex-direction:column;gap:2px;align-items:center;font-size:12px;color:#93c5fd}
+  .tap-stat{display:flex;gap:2px;font-variant-numeric:tabular-nums}
+  .tap-stat span:nth-child(2){font-weight:800;color:#fff;transition:transform .12s ease}
+  .tap-stat.bump span:nth-child(2){transform:scale(1.25)}
 
   .cal-nav{display:flex;align-items:center;gap:8px}
   .cal-nav button{width:30px;height:30px;border-radius:8px;border:1px solid var(--border);background:var(--card2);color:var(--text);cursor:pointer;font-size:15px;line-height:1}
@@ -159,7 +161,17 @@
           <span class="ball-sub">点击 / 对 AI 说“宝宝动了”</span>
         </button>
       </div>
-      <div class="tap-feedback" id="tapFeedback">点击圆球记录一次胎动</div>
+      <div class="tap-stats" id="tapStats">
+        <div class="tap-stat" id="statCurrentRow" style="display:none;">
+          <span>当前测试有效胎动：</span><span id="statCurrent">0</span><span> 次</span>
+        </div>
+        <div class="tap-stat">
+          <span>当日累计记录胎动：</span><span id="statTodayClicks">0</span><span> 次</span>
+        </div>
+        <div class="tap-stat">
+          <span>当日累计有效胎动：</span><span id="statTodayValid">0</span><span> 次</span>
+        </div>
+      </div>
     </div>
 
     <div class="card">
@@ -298,6 +310,18 @@ function updateTodayUI(today) {
   const level = today.status?.level || 'watch';
   st.className = 'today-status ' + (level === 'ok' ? 'st-ok' : level === 'warn' ? 'st-warn' : 'st-watch');
   st.textContent = today.status?.title || '记录中';
+
+  document.getElementById('statTodayClicks').textContent = today.todayClicksCount ?? 0;
+  document.getElementById('statTodayValid').textContent = today.todayValidCount ?? 0;
+
+  const curRow = document.getElementById('statCurrentRow');
+  if (running) {
+    curRow.style.display = 'flex';
+    document.getElementById('statCurrent').textContent = today.currentSessionValidCount ?? 0;
+  } else {
+    curRow.style.display = 'none';
+    document.getElementById('statCurrent').textContent = '0';
+  }
 }
 
 async function loadToday() {
@@ -306,8 +330,8 @@ async function loadToday() {
     const d = await res.json();
     if (!res.ok || d.error) throw new Error(d.error || ('HTTP ' + res.status));
     if (d.today && d.today.date) todayDate = d.today.date;
-    updateTodayUI(d.today);
     running = d.running || null;
+    updateTodayUI(d.today);
     if (running) {
       remainMs = Number(running.remaining_ms) || Math.max(0, Number(running.end_at) - Date.now());
     } else {
@@ -462,7 +486,6 @@ document.getElementById('ballBtn').addEventListener('click', async () => {
   pulseBall();
   if (tapping) return;
   tapping = true;
-  const fb = document.getElementById('tapFeedback');
   try {
     const res = await apiFetch('/api/tools/fetal/tap', {
       method: 'POST',
@@ -471,20 +494,28 @@ document.getElementById('ballBtn').addEventListener('click', async () => {
     });
     const d = await res.json();
     if (!res.ok || d.error) throw new Error(d.error || ('HTTP ' + res.status));
-    fb.className = 'tap-feedback';
-    fb.textContent = d.inSession ? '✅ 记下 1 次胎动（已计入当前测试）' : '✅ 记下 1 次胎动（测试外记录）';
     if (d.today && d.today.date) todayDate = d.today.date;
     updateTodayUI(d.today);
+    bumpStat('statTodayClicks');
+    bumpStat('statTodayValid');
+    if (running) bumpStat('statCurrent');
     await loadCalendar();
   } catch (e) {
-    if (e.message !== 'unauthorized') {
-      fb.className = 'tap-feedback merge';
-      fb.textContent = '记录失败：' + e.message;
-    }
+    if (e.message !== 'unauthorized') toast('记录失败：' + e.message);
   } finally {
     tapping = false;
   }
 });
+
+function bumpStat(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const row = el.parentElement;
+  row.classList.remove('bump');
+  void row.offsetWidth;
+  row.classList.add('bump');
+  setTimeout(() => row.classList.remove('bump'), 160);
+}
 
 let currentDetail = null;
 let winStart = 0, winEnd = 86400;
