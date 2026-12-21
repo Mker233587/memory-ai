@@ -154,12 +154,29 @@
       historyOffset = 0; historyDone = false; c.innerHTML = ''; c.appendChild(moreBtn);
       loadHistory();
     };
+
+    window.__onAuthExpired = function() {
+      if (window.AndroidWake && window.AndroidWake.stop) {
+        try { window.AndroidWake.stop(); } catch (e) {}
+      }
+      localStorage.removeItem('token');
+      location.href = 'login.html?expired=1';
+    };
     
     function getUserId(t) { try { return JSON.parse(atob(t.split('.')[1])).userId; } catch (e) { return null; } }
     if (Number(getUserId(token)) === 1) document.getElementById('manageBtn').style.display = 'inline-block';
 
     function toLoginExpired() { localStorage.removeItem('token'); location.href = 'login.html?expired=1'; }
-    function check401(res) { if (res.status === 401) { toLoginExpired(); return true; } return false; }
+    function check401(res) {
+      if (res.status === 401) {
+        if (window.AndroidWake && window.AndroidWake.stop) {
+          try { window.AndroidWake.stop(); } catch (e) {}
+        }
+        toLoginExpired();
+        return true;
+      }
+      return false;
+    }
     function logout() { localStorage.removeItem('token'); location.href = 'login.html'; }
 
     let cId = null;
@@ -333,6 +350,9 @@
         wakeBtn.textContent = '🔔 唤醒';
         wakeBtn.classList.remove('recording');
       } else {
+        if (window.AndroidWake.setToken) {
+          try { window.AndroidWake.setToken(token); } catch (e) {}
+        }
         window.AndroidWake.start();
         wakeEnabled = true;
         wakeBtn.textContent = '🔕 监听中';
