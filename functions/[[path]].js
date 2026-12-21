@@ -162,6 +162,35 @@ export async function onRequest(context) {
     }
   }
 
+  // ===== CI 构建状态（GET 公开，POST 用 DEBUG_TOKEN 鉴权） =====
+  if (url.pathname === '/api/ci-status') {
+    if (request.method === 'GET') {
+      const row = await env.DB.prepare(
+        'SELECT status, run_number, apk_url, updated_at FROM ci_status WHERE id = 1'
+      ).first();
+      return json(row || { status: 'unknown', run_number: null, apk_url: null, updated_at: null });
+    }
+    if (request.method === 'POST') {
+      const ah = request.headers.get('Authorization') || '';
+      if (!env.DEBUG_TOKEN || ah !== 'Bearer ' + env.DEBUG_TOKEN) {
+        return json({ error: '无权限' }, 401);
+      }
+      let body = {};
+      try { body = await request.json(); } catch (e) {}
+      const status = String(body.status || '').trim();
+      if (!['building', 'success', 'failure'].includes(status)) {
+        return json({ error: '无效 status' }, 400);
+      }
+      const runNumber = body.run_number ? Number(body.run_number) : null;
+      const apkUrl = body.apk_url ? String(body.apk_url) : null;
+      await env.DB.prepare(
+        'INSERT OR REPLACE INTO ci_status (id, status, run_number, apk_url, updated_at) VALUES (1, ?, ?, ?, ?)'
+      ).bind(status, runNumber, apkUrl, Date.now()).run();
+      return json({ success: true });
+    }
+    return json({ error: 'Method Not Allowed' }, 405);
+  }
+
     // ===== 交互暂存（双鉴权：管理员 JWT 或 DEBUG_TOKEN） =====
   if (url.pathname.startsWith('/api/debug-')) {
     let authorized = false;
