@@ -15,6 +15,13 @@
     .btn-manage { background: #0ea5e9; }
     .btn-fetal { background: #10b981; }
     .btn-logout { background: #ef4444; }
+    .status-wrap { display: flex; align-items: center; gap: 6px; }
+    .status-light { width: 12px; height: 12px; border-radius: 50%; background: #64748b; box-shadow: 0 0 6px rgba(0,0,0,.4); }
+    .status-light.building { background: #f59e0b; box-shadow: 0 0 8px rgba(245,158,11,.8); }
+    .status-light.success { background: #22c55e; box-shadow: 0 0 8px rgba(34,197,94,.8); }
+    .status-light.failure { background: #ef4444; box-shadow: 0 0 8px rgba(239,68,68,.8); }
+    .status-light.unknown { background: #64748b; }
+    .btn-refresh { background: #334155; }
     .chat-container { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
     .message { max-width: 85%; padding: 12px 16px; border-radius: 18px; line-height: 1.5; font-size: 0.95rem; word-wrap: break-word; white-space: pre-wrap; }
     .message a { color: #7dd3fc; text-decoration: underline; word-break: break-all; }
@@ -42,7 +49,11 @@
   <div class="header">
     <h3>🧠 记忆助理</h3>
     <div class="header-actions">
-      <button class="btn-fetal" onclick="location.href='/tools/fetal.html'">胎动</button>
+      <div id="ciStatusWrap" class="status-wrap" style="display:none;">
+        <span id="ciStatusLight" class="status-light unknown" title="构建状态"></span>
+        <button id="ciRefreshBtn" class="btn-refresh" onclick="refreshCiStatus(true)">刷新</button>
+      </div>
+      <button class="btn-fetal" onclick="location.href='/tools.html'">工具</button>
       <button id="manageBtn" class="btn-manage" style="display:none;" onclick="location.href='manage.html'">管理台</button>
       <button class="btn-logout" onclick="logout()">退出</button>
     </div>
@@ -162,9 +173,75 @@
       localStorage.removeItem('token');
       location.href = 'login.html?expired=1';
     };
-    
-    function getUserId(t) { try { return JSON.parse(atob(t.split('.')[1])).userId; } catch (e) { return null; } }
-    if (Number(getUserId(token)) === 1) document.getElementById('manageBtn').style.display = 'inline-block';
+        function getUserId(t) { try { return JSON.parse(atob(t.split('.')[1])).userId; } catch (e) { return null; } }
+    const isAdmin = Number(getUserId(token)) === 1;
+    if (isAdmin) {
+      document.getElementById('manageBtn').style.display = 'inline-block';
+      document.getElementById('ciStatusWrap').style.display = 'flex';
+    }
+
+    let ciPollTimer = null;
+    let ciPollStart = 0;
+    let ciPolling = false;
+    const CI_POLL_MS = 5000;
+    const CI_TIMEOUT_MS = 5 * 60 * 1000;
+
+    function setCiLight(state) {
+      const el = document.getElementById('ciStatusLight');
+      if (!el) return;
+      el.className = 'status-light ' + (state || 'unknown');
+    }
+
+    function stopCiPoll() {
+      if (ciPollTimer) { clearInterval(ciPollTimer); ciPollTimer = null; }
+      ciPolling = false;
+    }
+
+    async function refreshCiStatus(manual = false) {
+      if (!isAdmin) return;
+      try {
+        const res = await fetch('/api/ci-status', { headers: { Authorization: 'Bearer ' + token } });
+        if (check401(res)) return;
+        const d = await res.json();
+        const status = d.status || 'unknown';
+        if (status === 'building') {
+          setCiLight('building');
+          if (!ciPolling) {
+            ciPolling = true;
+            ciPollStart = Date.now();
+            ciPollTimer = setInterval(() => {
+              if (Date.now() - ciPollStart >= CI_TIMEOUT_MS) {
+                stopCiPoll();
+                setCiLight('unknown');
+                return;
+              }
+              if (document.hidden) return;
+              refreshCiStatus(false);
+            }, CI_POLL_MS);
+          }
+        } else if (status === 'success') {
+          setCiLight('success');
+          stopCiPoll();
+        } else if (status === 'failure') {
+          setCiLight('failure');
+          stopCiPoll();
+        } else {
+          setCiLight('unknown');
+          stopCiPoll();
+        }
+      } catch (e) {
+        if (manual) setCiLight('unknown');
+      }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!isAdmin) return;
+      if (!document.hidden && ciPolling && Date.now() - ciPollStart < CI_TIMEOUT_MS) {
+        refreshCiStatus(false);
+      }
+    });
+
+    if (isAdmin) refreshCiStatus(false);
 
     function toLoginExpired() { localStorage.removeItem('token'); location.href = 'login.html?expired=1'; }
     function check401(res) {
