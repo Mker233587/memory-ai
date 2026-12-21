@@ -52,7 +52,22 @@
       <div class="tool-icon">📲</div>
       <div class="tool-name">下载页面</div>
       <div class="tool-desc">获取最新 APK</div>
-    </a>
+    </a>  </div>
+
+  <div id="versionBar" style="margin-top:18px;text-align:center;position:relative;">
+    <span id="versionText" style="font-size:12px;color:#94a3b8;cursor:pointer;" onclick="checkUpdateManual()">版本 --</span>
+    <span id="updateDot" style="display:none;position:absolute;top:-2px;margin-left:4px;width:9px;height:9px;border-radius:50%;background:#ef4444;box-shadow:0 0 6px rgba(239,68,68,.9);"></span>
+  </div>
+</div>
+
+<div class="modal-mask" id="updateMask" style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:100;padding:16px;">
+  <div style="background:#111827;border:1px solid #263244;border-radius:14px;max-width:400px;width:100%;padding:16px;">
+    <h3 style="margin:0 0 8px;font-size:15px;" id="updateTitle">发现新版本</h3>
+    <div style="font-size:13px;color:#cbd5e1;margin-bottom:12px;" id="updateDesc">—</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button class="btn" onclick="closeUpdate()">取消</button>
+      <button class="btn" style="background:#2563eb;border-color:#2563eb;color:#fff;" id="updateConfirmBtn" onclick="confirmUpdate()">立即更新</button>
+    </div>
   </div>
 </div>
 
@@ -63,6 +78,85 @@
   if (Number(getUserId(token)) === 1) {
     document.getElementById('manageBtn').style.display = 'inline-flex';
   }
+
+  let pendingUpdate = null;
+  let currentVersionCode = 0;
+
+  function setUpdateDot(show) {
+    document.getElementById('updateDot').style.display = show ? 'inline-block' : 'none';
+  }
+
+  function parseLatest(d) {
+    if (!d || !d.apks || !d.apks.length) return null;
+    const a = d.apks[0];
+    const tag = a.release_tag || '';
+    const latest = parseInt(tag.replace('build-', ''), 10) || 0;
+    return {
+      tag,
+      latest,
+      downloadUrl: a.download_url,
+      assetName: a.asset_name || 'app-debug.apk'
+    };
+  }
+
+  async function fetchLatest() {
+    const res = await fetch('/api/apk/list');
+    const d = await res.json();
+    return parseLatest(d);
+  }
+
+  async function initVersion() {
+    if (!window.AndroidUpdate) {
+      document.getElementById('versionText').textContent = '版本 --';
+      return;
+    }
+    currentVersionCode = Number(window.AndroidUpdate.getVersionCode()) || 0;
+    document.getElementById('versionText').textContent = '版本 build-' + currentVersionCode;
+    try {
+      const latest = await fetchLatest();
+      if (latest && latest.latest > currentVersionCode) {
+        setUpdateDot(true);
+        pendingUpdate = latest;
+      }
+    } catch (e) {}
+  }
+
+  async function checkUpdateManual() {
+    try {
+      const latest = await fetchLatest();
+      if (!latest) return;
+      if (latest.latest > currentVersionCode) {
+        pendingUpdate = latest;
+        setUpdateDot(true);
+        document.getElementById('updateTitle').textContent = '发现新版本 ' + latest.tag;
+        document.getElementById('updateDesc').textContent = '当前版本 build-' + currentVersionCode + '，是否立即下载并安装？';
+        document.getElementById('updateMask').style.display = 'flex';
+      } else {
+        setUpdateDot(false);
+        pendingUpdate = null;
+        alert('已是最新版本 build-' + currentVersionCode);
+      }
+    } catch (e) {
+      alert('检查更新失败：' + (e.message || e));
+    }
+  }
+
+  function closeUpdate() {
+    document.getElementById('updateMask').style.display = 'none';
+  }
+
+  function confirmUpdate() {
+    if (!pendingUpdate || !window.AndroidUpdate) { closeUpdate(); return; }
+    closeUpdate();
+    const fullUrl = location.origin + pendingUpdate.downloadUrl;
+    window.AndroidUpdate.downloadAndInstall(fullUrl, pendingUpdate.assetName);
+  }
+
+  window.__onOpenUpdateDialog = function() {
+    checkUpdateManual();
+  };
+
+  initVersion();
 </script>
 </body>
 </html>
