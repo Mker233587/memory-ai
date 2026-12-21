@@ -170,6 +170,12 @@ function analyzeDayFromSessions(sessions, clicks, now, dateKey) {
   const max2h = max2HourWindow(events);
   const totalClicks = clicks.length;
 
+  let currentSessionValidCount = 0;
+  if (running.length > 0) {
+    const runClicks = clicks.filter(c => c.session_id === running[0].id);
+    currentSessionValidCount = aggregateClicks(runClicks).length;
+  }
+
   return {
     completeCount: totalValid,
     normalCount: normal,
@@ -180,7 +186,9 @@ function analyzeDayFromSessions(sessions, clicks, now, dateKey) {
     completeDetails,
     calLevel,
     max2h,
-    totalClicks
+    totalClicks,
+    totalValidClicks: events.length,
+    currentSessionValidCount
   };
 }
 
@@ -259,7 +267,7 @@ async function buildDayData(env, userId, dateKey, now = Date.now()) {
 }
 
 function todaySummaryPayload(day) {
-  const { dateKey, stat, analysis } = day;
+  const { dateKey, stat, analysis, clicks } = day;
   const completeDetails = stat.completeDetails;
   return {
     date: dateKey,
@@ -269,6 +277,9 @@ function todaySummaryPayload(day) {
     completeDetails,
     stoppedCount: stat.stoppedCount,
     max2h: stat.max2h,
+    todayClicksCount: (clicks || []).length,
+    todayValidCount: stat.totalValidClicks ?? aggregateClicks(clicks || []).length,
+    currentSessionValidCount: stat.currentSessionValidCount || 0,
     status: {
       level: analysis.level,
       title: analysis.title,
