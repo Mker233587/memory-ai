@@ -6,313 +6,117 @@
 <meta name="theme-color" content="#0f172a">
 <title>胎动计数器</title>
 <style>
-  :root {
-    --bg: #0b1120;
-    --card: #111827;
-    --card2: #1e293b;
-    --border: #263244;
-    --text: #e5e7eb;
-    --muted: #94a3b8;
-    --primary: #2563eb;
-    --success: #22c55e;
-    --warn: #f59e0b;
-    --danger: #ef4444;
-    --cyan: #38bdf8;
+  :root{
+    --bg:#0b1120;--card:#111827;--card2:#1e293b;--border:#263244;
+    --text:#e5e7eb;--muted:#94a3b8;--primary:#2563eb;
+    --success:#22c55e;--warn:#f59e0b;--danger:#ef4444;--cyan:#38bdf8;--amber:#fbbf24;
   }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    line-height: 1.5;
-    padding-bottom: 36px;
-  }
-  .wrap { max-width: 680px; margin: 0 auto; padding: 14px; }
-  .topbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 12px;
-  }
-  .title { font-size: 20px; font-weight: 700; }
-  .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
-  .card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 14px;
-    margin-bottom: 12px;
-  }
-  .card h2 {
-    font-size: 15px;
-    margin: 0 0 10px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .muted { color: var(--muted); font-size: 12px; }
-  .btn {
-    border: 1px solid var(--border);
-    background: var(--card2);
-    color: var(--text);
-    padding: 7px 11px;
-    border-radius: 9px;
-    font-size: 12px;
-    cursor: pointer;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .btn:active { opacity: .85; }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;line-height:1.5;padding-bottom:36px}
+  .wrap{max-width:680px;margin:0 auto;padding:14px}
+  .topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+  .title{font-size:20px;font-weight:700}
+  .sub{font-size:12px;color:var(--muted);margin-top:2px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:12px}
+  .card h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .muted{color:var(--muted);font-size:12px}
+  .btn{border:1px solid var(--border);background:var(--card2);color:var(--text);padding:7px 11px;border-radius:9px;font-size:12px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+  .btn:active{opacity:.85}
 
-  .today-card { text-align: center; padding: 14px 14px 12px; }
-  .today-label { font-size: 13px; color: var(--muted); }
-  .today-num {
-    font-size: 44px;
-    font-weight: 800;
-    line-height: 1.05;
-    letter-spacing: -1px;
-    color: #fff;
-  }
-  .today-unit { font-size: 13px; color: var(--muted); margin-left: 4px; font-weight: 400; }
-  .today-status {
-    display: inline-block;
-    margin-top: 4px;
-    padding: 3px 10px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 600;
-  }
-  .st-ok { background: rgba(34,197,94,.14); color: #86efac; border: 1px solid rgba(34,197,94,.35); }
-  .st-watch { background: rgba(245,158,11,.14); color: #fcd34d; border: 1px solid rgba(245,158,11,.35); }
-  .st-warn { background: rgba(239,68,68,.14); color: #fca5a5; border: 1px solid rgba(239,68,68,.35); }
+  .test-control{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#0f172a;border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+  .test-left{display:flex;flex-direction:column;gap:2px}
+  .test-label{font-size:12px;color:var(--muted)}
+  .test-timer{font-size:22px;font-weight:800;letter-spacing:1px;color:#93c5fd;font-variant-numeric:tabular-nums}
+  .test-btn{border:none;background:var(--primary);color:#fff;padding:9px 16px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer}
+  .test-btn.stop{background:var(--danger)}
+  .test-btn:disabled{opacity:.55;cursor:default}
 
-  .ball-stage {
-    position: relative;
-    width: 190px;
-    height: 190px;
-    margin: 10px auto 4px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .ball-ring {
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    border: 2px solid rgba(56, 189, 248, 0.25);
-    animation: breathe 3.6s ease-in-out infinite;
-  }
-  .ball-ring.r2 {
-    inset: 10px;
-    border-color: rgba(59, 130, 246, 0.18);
-    animation-delay: 1.2s;
-  }
-  @keyframes breathe {
-    0%, 100% { transform: scale(0.97); opacity: .55; }
-    50% { transform: scale(1.03); opacity: .95; }
-  }
-  .ball {
-    position: relative;
-    width: 156px;
-    height: 156px;
-    border-radius: 50%;
-    border: none;
-    cursor: pointer;
-    color: #fff;
-    background: radial-gradient(circle at 32% 26%, #7dd3fc 0%, #3b82f6 42%, #1d4ed8 78%, #172554 100%);
-    box-shadow: 0 18px 46px rgba(37, 99, 235, 0.38), inset 0 2px 10px rgba(255,255,255,.32);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    transition: transform .12s ease, box-shadow .15s ease;
-    user-select: none;
-    z-index: 2;
-  }
-  .ball:active, .ball.tapped {
-    transform: scale(0.93);
-    box-shadow: 0 8px 22px rgba(37, 99, 235, 0.28), inset 0 2px 10px rgba(255,255,255,.25);
-  }
-  .ball-text { font-size: 22px; font-weight: 800; letter-spacing: 1px; }
-  .ball-sub { font-size: 10px; opacity: .88; }
-  .ripple {
-    position: absolute;
-    width: 156px;
-    height: 156px;
-    border-radius: 50%;
-    border: 2px solid rgba(125, 211, 252, 0.7);
-    pointer-events: none;
-    animation: rippleOut .55s ease-out forwards;
-    z-index: 1;
-  }
-  @keyframes rippleOut {
-    from { transform: scale(1); opacity: .85; }
-    to { transform: scale(1.42); opacity: 0; }
-  }
-  .tap-feedback {
-    min-height: 20px;
-    font-size: 12px;
-    color: #93c5fd;
-    margin-top: 2px;
-  }
-  .tap-feedback.merge { color: #fcd34d; }
+  .today-card{text-align:center;padding:14px 14px 12px}
+  .today-top{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px}
+  .stat-box{background:#0f172a;border:1px solid var(--border);border-radius:12px;padding:8px 6px}
+  .stat-label{font-size:11px;color:var(--muted)}
+  .stat-num{font-size:28px;font-weight:800;color:#fff;line-height:1.1}
+  .stat-unit{font-size:11px;color:var(--muted);font-weight:400;margin-left:2px}
+  .stat-list{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:4px;min-height:22px}
+  .stat-chip{font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(56,189,248,.14);color:#7dd3fc;border:1px solid rgba(56,189,248,.3)}
+  .stat-empty{font-size:11px;color:#64748b}
+  .today-status{display:inline-block;margin-top:4px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
+  .st-ok{background:rgba(34,197,94,.14);color:#86efac;border:1px solid rgba(34,197,94,.35)}
+  .st-watch{background:rgba(245,158,11,.14);color:#fcd34d;border:1px solid rgba(245,158,11,.35)}
+  .st-warn{background:rgba(239,68,68,.14);color:#fca5a5;border:1px solid rgba(239,68,68,.35)}
 
-  .cal-nav { display: flex; align-items: center; gap: 8px; }
-  .cal-nav button {
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--card2);
-    color: var(--text);
-    cursor: pointer;
-    font-size: 15px;
-    line-height: 1;
-  }
-  .cal-month { font-size: 15px; font-weight: 700; }
-  .cal-grid {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 5px;
-  }
-  .cal-weekday {
-    text-align: center;
-    font-size: 11px;
-    color: #64748b;
-    padding: 2px 0;
-  }
-  .cal-cell {
-    min-height: 58px;
-    border-radius: 10px;
-    border: 1px solid #1f2a3a;
-    background: #0f172a;
-    color: var(--text);
-    padding: 4px 3px 3px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: space-between;
-    cursor: pointer;
-    position: relative;
-  }
-  .cal-cell.blank { background: transparent; border-color: transparent; cursor: default; }
-  .cal-cell.future { opacity: .35; cursor: default; }
-  .cal-cell:active:not(.blank):not(.future) { transform: scale(.97); }
-  .cal-cell.today { border-color: #3b82f6; background: rgba(37,99,235,.12); }
-  .cal-cell.today .cal-day { color: #93c5fd; font-weight: 700; }
-  .cal-day { font-size: 12px; line-height: 1.1; color: #cbd5e1; }
-  .cal-count {
-    font-size: 11px;
-    font-weight: 700;
-    padding: 1px 6px;
-    border-radius: 999px;
-    min-width: 22px;
-    text-align: center;
-    line-height: 1.35;
-  }
-  .cc-none { color: #475569; background: transparent; }
-  .cc-ok { background: rgba(34,197,94,.18); color: #86efac; border: 1px solid rgba(34,197,94,.35); }
-  .cc-mid { background: rgba(245,158,11,.18); color: #fcd34d; border: 1px solid rgba(245,158,11,.35); }
-  .cc-low { background: rgba(239,68,68,.18); color: #fca5a5; border: 1px solid rgba(239,68,68,.35); }
-  .cal-tip { font-size: 11px; color: var(--muted); margin-top: 6px; text-align: center; }
-  .cal-legend {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin-top: 8px;
-    font-size: 11px;
-    color: var(--muted);
-  }
-  .legend-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+  .ball-stage{position:relative;width:190px;height:190px;margin:10px auto 4px;display:flex;align-items:center;justify-content:center}
+  .ball-ring{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(56,189,248,.25);animation:breathe 3.6s ease-in-out infinite}
+  .ball-ring.r2{inset:10px;border-color:rgba(59,130,246,.18);animation-delay:1.2s}
+  @keyframes breathe{0%,100%{transform:scale(.97);opacity:.55}50%{transform:scale(1.03);opacity:.95}}
+  .ball{position:relative;width:156px;height:156px;border-radius:50%;border:none;cursor:pointer;color:#fff;background:radial-gradient(circle at 32% 26%,#7dd3fc 0%,#3b82f6 42%,#1d4ed8 78%,#172554 100%);box-shadow:0 18px 46px rgba(37,99,235,.38),inset 0 2px 10px rgba(255,255,255,.32);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:transform .12s ease,box-shadow .15s ease;user-select:none;z-index:2}
+  .ball:active,.ball.tapped{transform:scale(.93);box-shadow:0 8px 22px rgba(37,99,235,.28),inset 0 2px 10px rgba(255,255,255,.25)}
+  .ball-text{font-size:22px;font-weight:800;letter-spacing:1px}
+  .ball-sub{font-size:10px;opacity:.88}
+  .ripple{position:absolute;width:156px;height:156px;border-radius:50%;border:2px solid rgba(125,211,252,.7);pointer-events:none;animation:rippleOut .55s ease-out forwards;z-index:1}
+  @keyframes rippleOut{from{transform:scale(1);opacity:.85}to{transform:scale(1.42);opacity:0}}
+  .tap-feedback{min-height:20px;font-size:12px;color:#93c5fd;margin-top:2px}
+  .tap-feedback.merge{color:#fcd34d}
 
-  .detail-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 12px;
-  }
-  .detail-date { font-size: 18px; font-weight: 700; }
-  .chart-svg { width: 100%; height: auto; display: block; }
-  .chart-meta {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin-bottom: 4px;
-  }
-  .axis-label { font-size: 10px; fill: #64748b; }
-  .grid-line { stroke: #1e293b; stroke-width: 1; }
-  .curve-line { fill: none; stroke: #38bdf8; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
-  .curve-area { fill: url(#areaGrad); opacity: .35; }
-  .curve-dot { fill: #7dd3fc; stroke: #0b1120; stroke-width: 1.5; }
-  .amp-axis-line { stroke: #334155; stroke-width: 1; }
-  .amp-dot { fill: #fbbf24; stroke: #0b1120; stroke-width: 1.5; }
+  .cal-nav{display:flex;align-items:center;gap:8px}
+  .cal-nav button{width:30px;height:30px;border-radius:8px;border:1px solid var(--border);background:var(--card2);color:var(--text);cursor:pointer;font-size:15px;line-height:1}
+  .cal-month{font-size:15px;font-weight:700}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+  .cal-weekday{text-align:center;font-size:11px;color:#64748b;padding:2px 0}
+  .cal-cell{min-height:64px;border-radius:10px;border:1px solid #1f2a3a;background:#0f172a;color:var(--text);padding:4px 3px 3px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;cursor:pointer;position:relative}
+  .cal-cell.blank{background:transparent;border-color:transparent;cursor:default}
+  .cal-cell.future{opacity:.35;cursor:default}
+  .cal-cell.today{border-color:#3b82f6;background:rgba(37,99,235,.12)}
+  .cal-cell.today .cal-day{color:#93c5fd;font-weight:700}
+  .cal-day{font-size:12px;line-height:1.1;color:#cbd5e1}
+  .cal-pair{display:flex;flex-direction:column;gap:2px;width:100%;align-items:center}
+  .cal-count{font-size:10px;font-weight:700;padding:1px 5px;border-radius:999px;min-width:26px;text-align:center;line-height:1.35;white-space:nowrap}
+  .cc-none{color:#475569;background:transparent}
+  .cc-ok{background:rgba(34,197,94,.18);color:#86efac;border:1px solid rgba(34,197,94,.35)}
+  .cc-mid{background:rgba(245,158,11,.18);color:#fcd34d;border:1px solid rgba(245,158,11,.35)}
+  .cc-low{background:rgba(239,68,68,.18);color:#fca5a5;border:1px solid rgba(239,68,68,.35)}
+  .cal-tip{font-size:11px;color:var(--muted);margin-top:6px;text-align:center}
+  .cal-legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:11px;color:var(--muted)}
+  .legend-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
 
-  .analysis-box {
-    background: #0f172a;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 12px;
-  }
-  .analysis-title {
-    font-size: 14px;
-    font-weight: 700;
-    margin-bottom: 6px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .analysis-text { font-size: 13px; color: #cbd5e1; line-height: 1.65; }
-  .analysis-metrics {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin: 8px 0;
-  }
-  .metric-pill {
-    background: #1e293b;
-    border: 1px solid #334155;
-    border-radius: 8px;
-    padding: 4px 8px;
-    font-size: 11px;
-    color: #cbd5e1;
-  }
-  .disclaimer {
-    margin-top: 8px;
-    font-size: 11px;
-    color: #64748b;
-    border-top: 1px dashed #334155;
-    padding-top: 8px;
-  }
-  .hidden { display: none !important; }
-  .empty { text-align: center; color: var(--muted); font-size: 13px; padding: 16px; }
-  .toast {
-    position: fixed;
-    left: 50%;
-    bottom: 22px;
-    transform: translateX(-50%) translateY(16px);
-    background: #1f2937;
-    border: 1px solid #374151;
-    color: #f3f4f6;
-    padding: 9px 14px;
-    border-radius: 10px;
-    font-size: 13px;
-    opacity: 0;
-    pointer-events: none;
-    transition: .2s ease;
-    z-index: 99;
-    max-width: 90vw;
-    text-align: center;
-  }
-  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .detail-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+  .detail-date-btn{position:relative;font-size:16px;font-weight:700;padding:6px 12px;border-radius:9px;border:1px solid var(--border);background:var(--card2);color:#fff;cursor:pointer}
+  .detail-date-btn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+  .nav-arrow{width:36px;height:36px;border-radius:10px;border:1px solid var(--border);background:var(--card2);color:#fff;font-size:18px;cursor:pointer}
+  .session-list{display:flex;flex-direction:column;gap:6px}
+  .session-row{display:flex;justify-content:space-between;align-items:center;background:#0f172a;border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:13px}
+  .session-time{color:#cbd5e1}
+  .session-count{font-weight:700;color:#7dd3fc}
+
+  .chart-svg{width:100%;height:auto;display:block}
+  .axis-label{font-size:10px;fill:#64748b}
+  .grid-line{stroke:#1e293b;stroke-width:1}
+  .curve-line{fill:none;stroke:#38bdf8;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+  .curve-area{fill:url(#areaGrad);opacity:.35}
+  .curve-dot{fill:#7dd3fc;stroke:#0b1120;stroke-width:1.5}
+
+  .range-wrap{position:relative;height:44px;margin-top:10px;user-select:none;touch-action:none}
+  .range-track{position:absolute;left:0;right:0;top:18px;height:8px;border-radius:999px;background:#1e293b;border:1px solid #334155}
+  .range-fill{position:absolute;top:18px;height:8px;border-radius:999px;background:rgba(56,189,248,.45);border:1px solid rgba(56,189,248,.6)}
+  .range-handle{position:absolute;top:8px;width:28px;height:28px;margin-left:-14px;border-radius:50%;background:#38bdf8;border:3px solid #0b1120;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer;display:flex;align-items:center;justify-content:center;color:#0b1120;font-size:11px;font-weight:800}
+  .range-times{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+
+  .analysis-box{background:#0f172a;border:1px solid var(--border);border-radius:12px;padding:12px}
+  .analysis-title{font-size:14px;font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+  .analysis-text{font-size:13px;color:#cbd5e1;line-height:1.65}
+  .disclaimer{margin-top:8px;font-size:11px;color:#64748b;border-top:1px dashed #334155;padding-top:8px}
+  .hidden{display:none!important}
+  .empty{text-align:center;color:var(--muted);font-size:13px;padding:16px}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(16px);background:#1f2937;border:1px solid #374151;color:#f3f4f6;padding:9px 14px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:.2s ease;z-index:99;max-width:90vw;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:100;padding:16px}
+  .modal-mask.show{display:flex}
+  .modal{background:var(--card);border:1px solid var(--border);border-radius:14px;max-width:420px;width:100%;padding:14px}
+  .modal h3{margin:0 0 8px;font-size:15px}
+  .pick-list{max-height:260px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0}
+  .pick-row{border:1px solid var(--border);background:#0f172a;border-radius:9px;padding:8px 10px;font-size:13px;cursor:pointer}
+  .pick-row:active{opacity:.8}
+  .modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
 </style>
 </head>
 <body>
@@ -320,16 +124,30 @@
   <div class="topbar">
     <div>
       <div class="title">👶 胎动计数器</div>
-      <div class="sub">5 分钟连续动作合并为 1 次有效胎动</div>
+      <div class="sub">1 小时测试 · 5 分钟连续动作合并为 1 次有效胎动</div>
     </div>
     <a class="btn" href="/chat.html">返回聊天</a>
   </div>
 
+  <div class="test-control">
+    <div class="test-left">
+      <div class="test-label">完整测试倒计时</div>
+      <div class="test-timer" id="timer">01:00:00</div>
+    </div>
+    <button class="test-btn" id="testBtn">开始测试</button>
+  </div>
+
   <div id="calendarView">
     <div class="card today-card">
-      <div class="today-label">今日有效胎动总次数</div>
-      <div>
-        <span class="today-num" id="todayCount">--</span><span class="today-unit">次</span>
+      <div class="today-top">
+        <div class="stat-box">
+          <div class="stat-label">今日完整测试次数</div>
+          <div><span class="stat-num" id="todaySessions">--</span><span class="stat-unit">次</span></div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">今日测试每次胎动</div>
+          <div class="stat-list" id="todayCounts"><span class="stat-empty">暂无</span></div>
+        </div>
       </div>
       <div id="todayStatus" class="today-status st-watch">加载中</div>
 
@@ -354,365 +172,532 @@
         </div>
       </h2>
       <div class="cal-grid" id="calGrid"></div>
-      <div class="cal-tip">点击任意日期，查看当日 24 小时曲线、幅度图与分析</div>
+      <div class="cal-tip">每格：完整测试次数 / 正常次数。点击日期看详情</div>
       <div class="cal-legend">
-        <span><i class="legend-dot" style="background:#22c55e"></i>≥10 次参考达标</span>
-        <span><i class="legend-dot" style="background:#f59e0b"></i>有记录，继续观察</span>
-        <span><i class="legend-dot" style="background:#ef4444"></i>偏少/异常提醒</span>
+        <span><i class="legend-dot" style="background:#22c55e"></i>达标</span>
+        <span><i class="legend-dot" style="background:#f59e0b"></i>观察</span>
+        <span><i class="legend-dot" style="background:#ef4444"></i>偏低</span>
       </div>
     </div>
   </div>
 
   <div id="detailView" class="hidden">
+    <button class="btn" style="margin-bottom:10px" onclick="backToCalendar()">← 返回日历</button>
     <div class="detail-head">
-      <button class="btn" onclick="backToCalendar()">← 返回日历</button>
-      <div class="detail-date" id="detailDateTitle">—</div>
-      <span style="width:70px"></span>
+      <button class="nav-arrow" onclick="changeDay(-1)">‹</button>
+      <button class="detail-date-btn" id="dateBtn">
+        <span id="detailDateTitle">—</span>
+        <input type="date" id="datePicker" onchange="onPickDate(this.value)">
+      </button>
+      <button class="nav-arrow" onclick="changeDay(1)">›</button>
     </div>
 
     <div class="card">
-      <h2>
-        <span>📈 当日 24 小时胎动规律</span>
-        <span class="muted" id="peakWindowText"></span>
-      </h2>
-      <div class="chart-meta">
-        <span class="muted">按 2 小时分段统计有效胎动次数</span>
-      </div>
+      <h2><span>⏱ 今日完整测试</span></h2>
+      <div class="session-list" id="sessionList"></div>
+    </div>
+
+    <div class="card">
+      <h2><span>📈 当日 24 小时胎动规律</span><span class="muted" id="peakWindowText"></span></h2>
       <div id="hourlyChart"></div>
     </div>
 
     <div class="card">
-      <h2>
-        <span>🌊 胎动幅度有效图</span>
-        <span class="muted">幅度=连续合并点击强度</span>
-      </h2>
-      <div id="amplitudeChart"></div>
-      <div class="muted" style="margin-top:6px;">
-        5 分钟内连续点击合并为 1 次有效胎动；合并点击越多，幅度越高，但有效次数只算 1 次。
+      <h2><span>🌊 胎动点击频次</span><span class="muted">每个时间点一根线，不合并</span></h2>
+      <div id="ampChart"></div>
+      <div class="range-wrap" id="rangeWrap">
+        <div class="range-track"></div>
+        <div class="range-fill" id="rangeFill"></div>
+        <div class="range-handle" id="handleL" style="left:0%">‹</div>
+        <div class="range-handle" id="handleR" style="left:100%">›</div>
       </div>
+      <div class="range-times">
+        <span id="timeL">0:00:00</span>
+        <span id="timeR">24:00:00</span>
+      </div>
+      <div class="muted" style="margin-top:6px">拖动左右两个圆柄，决定查看时间段</div>
     </div>
 
     <div class="card">
       <h2><span>🩺 当日程序级分析结果</span></h2>
       <div class="analysis-box">
         <div class="analysis-title" id="analysisTitle">—</div>
-        <div class="analysis-metrics" id="analysisMetrics"></div>
         <div class="analysis-text" id="analysisText">—</div>
-        <div class="disclaimer">
-          程序判断仅基于记录规律和常见参考规则，不能替代医生诊断。若胎动明显减少、突然剧烈后停止、或长时间无胎动，请及时联系产科医生。
-        </div>
+        <div class="disclaimer">程序判断仅基于记录规律和常见参考规则，不能替代医生诊断。若胎动明显减少、突然剧烈后停止、或长时间无胎动，请及时联系产科医生。</div>
       </div>
     </div>
   </div>
 </div>
+
 <div class="toast" id="toast"></div>
 
+<div class="modal-mask" id="pickMask">
+  <div class="modal">
+    <h3>选择从哪条点击开始算</h3>
+    <div class="muted">以下为刚才未归属测试的点击时间，选一条作为这次测试起点。</div>
+    <div class="pick-list" id="pickList"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closePick()">取消</button>
+    </div>
+  </div>
+</div>
+
 <script>
-  const token = localStorage.getItem('token');
-  if (!token) location.href = '/login.html';
+const token = localStorage.getItem('token');
+if (!token) location.href = '/login.html';
 
-  function toLoginExpired() {
-    localStorage.removeItem('token');
-    location.href = '/login.html?expired=1';
-  }
+function toLoginExpired() {
+  localStorage.removeItem('token');
+  location.href = '/login.html?expired=1';
+}
 
-  async function apiFetch(url, options = {}) {
-    const res = await fetch(url, {
-      ...options,
-      headers: {
-        ...(options.headers || {}),
-        Authorization: 'Bearer ' + token
-      }
-    });
-    if (res.status === 401) {
-      toLoginExpired();
-      throw new Error('unauthorized');
+async function apiFetch(url, options = {}) {
+  const res = await fetch(url, {
+    ...options,
+    headers: { ...(options.headers || {}), Authorization: 'Bearer ' + token }
+  });
+  if (res.status === 401) { toLoginExpired(); throw new Error('unauthorized'); }
+  return res;
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+function bjDateKey(ts = Date.now()) { return new Date(ts + 8 * 3600 * 1000).toISOString().slice(0, 10); }
+function fmtSec(s) {
+  s = Math.max(0, Math.min(86400, Math.round(s)));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return `${h}:${pad(m)}:${pad(sec)}`;
+}
+function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+let todayDate = bjDateKey();
+let viewYear = Number(todayDate.slice(0, 4));
+let viewMonth = Number(todayDate.slice(5, 7));
+let detailDate = todayDate;
+
+let running = null;
+let remainMs = 0;
+let timerInt = null;
+
+function updateTodayUI(today) {
+  if (!today) return;
+  document.getElementById('todaySessions').textContent = today.completeCount ?? 0;
+  const list = document.getElementById('todayCounts');
+  const counts = today.completeCounts || [];
+  list.innerHTML = counts.length
+    ? counts.map(c => `<span class="stat-chip">${c}次</span>`).join('')
+    : '<span class="stat-empty">暂无</span>';
+  const st = document.getElementById('todayStatus');
+  const level = today.status?.level || 'watch';
+  st.className = 'today-status ' + (level === 'ok' ? 'st-ok' : level === 'warn' ? 'st-warn' : 'st-watch');
+  st.textContent = today.status?.title || '记录中';
+}
+
+async function loadToday() {
+  try {
+    const res = await apiFetch('/api/tools/fetal/today');
+    const d = await res.json();
+    if (!res.ok || d.error) throw new Error(d.error || ('HTTP ' + res.status));
+    if (d.today && d.today.date) todayDate = d.today.date;
+    updateTodayUI(d.today);
+    running = d.running || null;
+    if (running) {
+      remainMs = Number(running.remaining_ms) || Math.max(0, Number(running.end_at) - Date.now());
+    } else {
+      remainMs = 0;
     }
-    return res;
+    renderTimer();
+  } catch (e) {
+    if (e.message !== 'unauthorized') document.getElementById('todayStatus').textContent = '加载失败';
   }
+}
 
-  function pad(n) { return String(n).padStart(2, '0'); }
-
-  function bjDateKey(ts = Date.now()) {
-    return new Date(ts + 8 * 3600 * 1000).toISOString().slice(0, 10);
+function renderTimer() {
+  const timerEl = document.getElementById('timer');
+  const btnEl = document.getElementById('testBtn');
+  if (!running) {
+    timerEl.textContent = '01:00:00';
+    btnEl.textContent = '开始测试';
+    btnEl.classList.remove('stop');
+    stopTimer();
+    return;
   }
-
-  function escapeHtml(s) {
-    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const left = Math.max(0, remainMs);
+  const h = Math.floor(left / 3600000);
+  const m = Math.floor((left % 3600000) / 60000);
+  const s = Math.floor((left % 60000) / 1000);
+  timerEl.textContent = `${pad(h)}:${pad(m)}:${pad(s)}`;
+  btnEl.textContent = '停止测试';
+  btnEl.classList.add('stop');
+  if (!timerInt) {
+    timerInt = setInterval(() => {
+      if (!running) { stopTimer(); return; }
+      remainMs -= 1000;
+      if (remainMs <= 0) {
+        remainMs = 0;
+        renderTimer();
+        stopTimer();
+        loadToday();
+        loadCalendar();
+        return;
+      }
+      renderTimer();
+    }, 1000);
   }
+}
 
-  let todayDate = bjDateKey();
-  let viewYear = Number(todayDate.slice(0, 4));
-  let viewMonth = Number(todayDate.slice(5, 7));
+function stopTimer() {
+  if (timerInt) { clearInterval(timerInt); timerInt = null; }
+}
 
-  function updateTodayUI(today) {
-    if (!today) return;
-    document.getElementById('todayCount').textContent = today.total;
-    const st = document.getElementById('todayStatus');
-    const level = today.status?.level || 'watch';
-    st.className = 'today-status ' + (level === 'ok' ? 'st-ok' : level === 'warn' ? 'st-warn' : 'st-watch');
-    st.textContent = today.status?.title || '记录中';
-  }
-
-  async function loadToday() {
-    try {
-      const res = await apiFetch('/api/tools/fetal/today');
+document.getElementById('testBtn').onclick = async () => {
+  const btn = document.getElementById('testBtn');
+  btn.disabled = true;
+  try {
+    if (running) {
+      const res = await apiFetch('/api/tools/fetal/session/stop', { method: 'POST' });
       const d = await res.json();
       if (!res.ok || d.error) throw new Error(d.error || ('HTTP ' + res.status));
-      if (d.today && d.today.date) todayDate = d.today.date;
-      updateTodayUI(d.today);
-    } catch (e) {
-      if (e.message !== 'unauthorized') {
-        document.getElementById('todayStatus').textContent = '加载失败';
-      }
-    }
-  }
-
-  async function loadCalendar() {
-    const monthKey = `${viewYear}-${pad(viewMonth)}`;
-    document.getElementById('calMonthTitle').textContent = `${viewYear}年${viewMonth}月`;
-    try {
-      const res = await apiFetch('/api/tools/fetal/calendar?month=' + encodeURIComponent(monthKey));
-      const d = await res.json();
-      if (!res.ok || d.error) throw new Error(d.error || ('HTTP ' + res.status));
-      renderCalendar(d.days || {});
-    } catch (e) {
-      if (e.message !== 'unauthorized') {
-        document.getElementById('calGrid').innerHTML = '<div class="empty">日历加载失败</div>';
-      }
-    }
-  }
-
-  function renderCalendar(days) {
-    const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
-    let html = weekdays.map(w => `<div class="cal-weekday">${w}</div>`).join('');
-
-    const firstDay = new Date(Date.UTC(viewYear, viewMonth - 1, 1)).getUTCDay();
-    const daysInMonth = new Date(Date.UTC(viewYear, viewMonth, 0)).getUTCDate();
-
-    for (let i = 0; i < firstDay; i++) html += `<div class="cal-cell blank"></div>`;
-
-    for (let d = 1; d <= daysInMonth; d++) {
-      const key = `${viewYear}-${pad(viewMonth)}-${pad(d)}`;
-      const info = days[key];
-      const isToday = key === todayDate;
-      const isFuture = key > todayDate;
-
-      let cc = 'cc-none';
-      let label = '·';
-      if (info && info.total > 0) {
-        label = info.total + '次';
-        cc = info.level === 'ok' ? 'cc-ok' : info.level === 'low' ? 'cc-low' : 'cc-mid';
-      }
-
-      html += `<div class="cal-cell ${isToday ? 'today' : ''} ${isFuture ? 'future' : ''}" ${isFuture ? '' : `onclick="openDayDetail('${key}')"`}>
-        <div class="cal-day">${d}</div>
-        <div class="cal-count ${cc}">${label}</div>
-      </div>`;
-    }
-
-    document.getElementById('calGrid').innerHTML = html;
-  }
-
-  function changeMonth(delta) {
-    viewMonth += delta;
-    if (viewMonth < 1) { viewMonth = 12; viewYear--; }
-    if (viewMonth > 12) { viewMonth = 1; viewYear++; }
-    loadCalendar();
-  }
-
-  function pulseBall() {
-    const btn = document.getElementById('ballBtn');
-    if (!btn) return;
-    btn.classList.add('tapped');
-    setTimeout(() => btn.classList.remove('tapped'), 130);
-    const stage = btn.parentElement;
-    const ripple = document.createElement('div');
-    ripple.className = 'ripple';
-    stage.appendChild(ripple);
-    setTimeout(() => ripple.remove(), 600);
-  }
-
-  let tapping = false;
-
-  document.getElementById('ballBtn').addEventListener('click', async () => {
-    pulseBall();
-    if (tapping) return;
-    tapping = true;
-    const fb = document.getElementById('tapFeedback');
-    try {
-      const res = await apiFetch('/api/tools/fetal/tap', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ source: 'manual' })
-      });
-      const d = await res.json();
-      if (!res.ok || d.error) throw new Error(d.error || ('HTTP ' + res.status));
-
-      if (d.merged) {
-        fb.className = 'tap-feedback merge';
-        fb.textContent = '⏱ 5 分钟内连续动作，已合并到同一次（有效次数不变）';
-      } else {
-        fb.className = 'tap-feedback';
-        fb.textContent = '✅ 记下 1 次有效胎动';
-      }
-      if (d.today && d.today.date) todayDate = d.today.date;
+      running = null;
+      remainMs = 0;
+      renderTimer();
       updateTodayUI(d.today);
       await loadCalendar();
-    } catch (e) {
-      if (e.message !== 'unauthorized') {
-        fb.className = 'tap-feedback merge';
-        fb.textContent = '记录失败：' + e.message;
-      }
-    } finally {
-      tapping = false;
-    }
-  });
-
-  async function openDayDetail(dateKey) {
-    document.getElementById('calendarView').classList.add('hidden');
-    document.getElementById('detailView').classList.remove('hidden');
-    document.getElementById('detailDateTitle').textContent = dateKey + (dateKey === todayDate ? '（今天）' : '');
-    document.getElementById('hourlyChart').innerHTML = '<div class="empty">加载中...</div>';
-    document.getElementById('amplitudeChart').innerHTML = '';
-    document.getElementById('analysisTitle').textContent = '加载中...';
-    document.getElementById('analysisMetrics').innerHTML = '';
-    document.getElementById('analysisText').textContent = '';
-    window.scrollTo({ top: 0, behavior: 'instant' });
-
-    try {
-      const res = await apiFetch('/api/tools/fetal/day?date=' + encodeURIComponent(dateKey));
+      toast('测试已停止，不计入完整测试');
+    } else {
+      const res = await apiFetch('/api/tools/fetal/session/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ backfill: false })
+      });
       const d = await res.json();
       if (!res.ok || d.error) throw new Error(d.error || ('HTTP ' + res.status));
-      renderDayDetail(d);
-    } catch (e) {
-      if (e.message !== 'unauthorized') {
-        document.getElementById('analysisTitle').textContent = '加载失败';
-        document.getElementById('analysisText').textContent = e.message;
-      }
+      running = { id: d.sessionId, start_at: d.start_at, end_at: d.end_at };
+      remainMs = Math.max(0, Number(d.end_at) - Date.now());
+      renderTimer();
+      updateTodayUI(d.today);
+      toast('1 小时测试已开始');
     }
+  } catch (e) {
+    if (e.message !== 'unauthorized') toast('操作失败：' + e.message);
+  } finally {
+    btn.disabled = false;
   }
+};
 
-  function backToCalendar() {
-    document.getElementById('detailView').classList.add('hidden');
-    document.getElementById('calendarView').classList.remove('hidden');
-    loadToday();
-    loadCalendar();
+async function loadCalendar() {
+  const monthKey = `${viewYear}-${pad(viewMonth)}`;
+  document.getElementById('calMonthTitle').textContent = `${viewYear}年${viewMonth}月`;
+  try {
+    const res = await apiFetch('/api/tools/fetal/calendar?month=' + encodeURIComponent(monthKey));
+    const d = await res.json();
+    if (!res.ok || d.error) throw new Error(d.error || ('HTTP ' + res.status));
+    renderCalendar(d.days || {});
+  } catch (e) {
+    if (e.message !== 'unauthorized') document.getElementById('calGrid').innerHTML = '<div class="empty">日历加载失败</div>';
   }
+}
 
-  function renderDayDetail(d) {
-    document.getElementById('detailDateTitle').textContent = d.date + (d.date === todayDate ? '（今天）' : '');
-    document.getElementById('hourlyChart').innerHTML = buildHourlyCurveSvg(d.buckets || new Array(12).fill(0));
-    document.getElementById('peakWindowText').textContent = `滑动2小时最高：${d.max2h || 0} 次`;
-    document.getElementById('amplitudeChart').innerHTML = buildAmplitudeSvg(d.events || []);
+function ccClass(level) {
+  if (level === 'ok') return 'cc-ok';
+  if (level === 'mid') return 'cc-mid';
+  if (level === 'low') return 'cc-low';
+  return 'cc-none';
+}
 
-    const analysis = d.analysis || {};
-    const titleEl = document.getElementById('analysisTitle');
-    titleEl.textContent = analysis.title || '暂无';
-    titleEl.style.color = analysis.level === 'ok' ? '#86efac' : analysis.level === 'warn' ? '#fca5a5' : '#fcd34d';
-
-    document.getElementById('analysisMetrics').innerHTML = `
-      <span class="metric-pill">有效胎动：${d.total || 0} 次</span>
-      <span class="metric-pill">滑动2小时最高：${d.max2h || 0} 次</span>
-      ${d.lastTime ? `<span class="metric-pill">最后一次：${escapeHtml(d.lastTime)}</span>` : ''}
-    `;
-    document.getElementById('analysisText').textContent = analysis.text || '';
+function renderCalendar(days) {
+  const weekdays = ['日','一','二','三','四','五','六'];
+  let html = weekdays.map(w => `<div class="cal-weekday">${w}</div>`).join('');
+  const firstDay = new Date(Date.UTC(viewYear, viewMonth - 1, 1)).getUTCDay();
+  const daysInMonth = new Date(Date.UTC(viewYear, viewMonth, 0)).getUTCDate();
+  for (let i = 0; i < firstDay; i++) html += `<div class="cal-cell blank"></div>`;
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = `${viewYear}-${pad(viewMonth)}-${pad(d)}`;
+    const info = days[key];
+    const isToday = key === todayDate;
+    const isFuture = key > todayDate;
+    const complete = info ? info.complete : 0;
+    const normal = info ? info.normal : 0;
+    const cLevel = info ? info.completeLevel : 'none';
+    const nLevel = info ? info.normalLevel : 'none';
+    html += `<div class="cal-cell ${isToday ? 'today' : ''} ${isFuture ? 'future' : ''}" ${isFuture ? '' : `onclick="openDayDetail('${key}')"`}>
+      <div class="cal-day">${d}</div>
+      <div class="cal-pair">
+        <div class="cal-count ${ccClass(cLevel)}">${complete}次</div>
+        <div class="cal-count ${ccClass(nLevel)}">${normal}次</div>
+      </div>
+    </div>`;
   }
+  document.getElementById('calGrid').innerHTML = html;
+}
 
-  function buildHourlyCurveSvg(buckets) {
-    const W = 360, H = 140, padL = 26, padR = 12, padT = 14, padB = 24;
-    const plotW = W - padL - padR;
-    const plotH = H - padT - padB;
-    const maxVal = Math.max(3, ...buckets);
-    const stepX = plotW / 12;
+function changeMonth(delta) {
+  viewMonth += delta;
+  if (viewMonth < 1) { viewMonth = 12; viewYear--; }
+  if (viewMonth > 12) { viewMonth = 1; viewYear++; }
+  loadCalendar();
+}
 
-    const pts = buckets.map((v, i) => [
-      padL + (i + 0.5) * stepX,
-      padT + plotH - (v / maxVal) * plotH
-    ]);
+function pulseBall() {
+  const btn = document.getElementById('ballBtn');
+  if (!btn) return;
+  btn.classList.add('tapped');
+  setTimeout(() => btn.classList.remove('tapped'), 130);
+  const stage = btn.parentElement;
+  const ripple = document.createElement('div');
+  ripple.className = 'ripple';
+  stage.appendChild(ripple);
+  setTimeout(() => ripple.remove(), 600);
+}
 
-    let pathD = '';
-    pts.forEach((p, i) => {
-      if (i === 0) pathD += `M ${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
-      else {
-        const prev = pts[i - 1];
-        const cx = (prev[0] + p[0]) / 2;
-        pathD += ` C ${cx.toFixed(1)} ${prev[1].toFixed(1)}, ${cx.toFixed(1)} ${p[1].toFixed(1)}, ${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
-      }
+let tapping = false;
+document.getElementById('ballBtn').addEventListener('click', async () => {
+  pulseBall();
+  if (tapping) return;
+  tapping = true;
+  const fb = document.getElementById('tapFeedback');
+  try {
+    const res = await apiFetch('/api/tools/fetal/tap', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: 'manual' })
     });
-
-    const areaD = pathD + ` L ${pts[pts.length - 1][0].toFixed(1)} ${(padT + plotH).toFixed(1)} L ${pts[0][0].toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
-
-    let grid = '';
-    for (let g = 0; g <= 3; g++) {
-      const y = padT + plotH - (g / 3) * plotH;
-      grid += `<line class="grid-line" x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" />`;
-      grid += `<text class="axis-label" x="${padL - 5}" y="${y + 3}" text-anchor="end">${Math.round((g / 3) * maxVal)}</text>`;
-    }
-
-    let xLabels = '';
-    [0, 6, 12, 18, 24].forEach(h => {
-      const x = padL + (h / 24) * plotW;
-      xLabels += `<text class="axis-label" x="${x}" y="${H - 6}" text-anchor="middle">${h}:00</text>`;
-    });
-
-    const dots = pts.map((p, i) => `<circle class="curve-dot" cx="${p[0]}" cy="${p[1]}" r="${buckets[i] > 0 ? 3.2 : 2}" />`).join('');
-
-    return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}">
-      <defs>
-        <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#38bdf8" stop-opacity=".65"/>
-          <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
-        </linearGradient>
-      </defs>
-      ${grid}
-      <path class="curve-area" d="${areaD}" />
-      <path class="curve-line" d="${pathD}" />
-      ${dots}
-      ${xLabels}
-    </svg>`;
-  }
-
-  function buildAmplitudeSvg(events) {
-    const W = 360, H = 132, padL = 26, padR = 14, padT = 14, padB = 24;
-    const plotW = W - padL - padR;
-    const plotH = H - padT - padB;
-
-    let content = '';
-    [1, 2, 3, 4].forEach(a => {
-      const y = padT + plotH - ((a - 1) / 3) * plotH;
-      content += `<line class="amp-axis-line" x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" opacity=".55"/>`;
-      content += `<text class="axis-label" x="${padL - 5}" y="${y + 3}" text-anchor="end">${a}</text>`;
-    });
-
-    [0, 6, 12, 18, 24].forEach(h => {
-      const x = padL + (h / 24) * plotW;
-      content += `<text class="axis-label" x="${x}" y="${H - 6}" text-anchor="middle">${h}:00</text>`;
-      content += `<line class="grid-line" x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}" />`;
-    });
-
-    if (!events || events.length === 0) {
-      content += `<text class="axis-label" x="${W / 2}" y="${H / 2 + 4}" text-anchor="middle">当日暂无有效胎动</text>`;
-    } else {
-      events.forEach(ev => {
-        const x = padL + (Number(ev.hourFloat || 0) / 24) * plotW;
-        const amp = Math.min(4, Math.max(1, Number(ev.amplitude || 1)));
-        const y = padT + plotH - ((amp - 1) / 3) * plotH;
-        const r = 3 + Math.min(4, Number(ev.rawClicks || 1) * 0.8);
-        content += `<line x1="${x}" y1="${padT + plotH}" x2="${x}" y2="${y}" stroke="rgba(96,165,250,.35)" stroke-width="2"/>`;
-        content += `<circle class="amp-dot" cx="${x}" cy="${y}" r="${r}"/>`;
-      });
-    }
-
-    return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}">${content}</svg>`;
-  }
-
-  (async function init() {
-    await loadToday();
-    viewYear = Number(todayDate.slice(0, 4));
-    viewMonth = Number(todayDate.slice(5, 7));
+    const d = await res.json();
+    if (!res.ok || d.error) throw new Error(d.error || ('HTTP ' + res.status));
+    fb.className = 'tap-feedback';
+    fb.textContent = d.inSession ? '✅ 记下 1 次胎动（已计入当前测试）' : '✅ 记下 1 次胎动（测试外记录）';
+    if (d.today && d.today.date) todayDate = d.today.date;
+    updateTodayUI(d.today);
     await loadCalendar();
-  })();
+  } catch (e) {
+    if (e.message !== 'unauthorized') {
+      fb.className = 'tap-feedback merge';
+      fb.textContent = '记录失败：' + e.message;
+    }
+  } finally {
+    tapping = false;
+  }
+});
+
+let currentDetail = null;
+let winStart = 0, winEnd = 86400;
+
+async function openDayDetail(dateKey) {
+  detailDate = dateKey;
+  document.getElementById('calendarView').classList.add('hidden');
+  document.getElementById('detailView').classList.remove('hidden');
+  document.getElementById('detailDateTitle').textContent = dateKey + (dateKey === todayDate ? '（今天）' : '');
+  document.getElementById('datePicker').value = dateKey;
+  document.getElementById('sessionList').innerHTML = '<div class="empty">加载中...</div>';
+  document.getElementById('hourlyChart').innerHTML = '<div class="empty">加载中...</div>';
+  document.getElementById('ampChart').innerHTML = '';
+  document.getElementById('analysisTitle').textContent = '加载中...';
+  document.getElementById('analysisText').textContent = '';
+  window.scrollTo({ top: 0, behavior: 'instant' });
+
+  try {
+    const res = await apiFetch('/api/tools/fetal/day?date=' + encodeURIComponent(dateKey));
+    const d = await res.json();
+    if (!res.ok || d.error) throw new Error(d.error || ('HTTP ' + res.status));
+    currentDetail = d;
+    winStart = 0; winEnd = 86400;
+    renderDetail(d);
+  } catch (e) {
+    if (e.message !== 'unauthorized') {
+      document.getElementById('analysisTitle').textContent = '加载失败';
+      document.getElementById('analysisText').textContent = e.message;
+    }
+  }
+}
+
+function backToCalendar() {
+  document.getElementById('detailView').classList.add('hidden');
+  document.getElementById('calendarView').classList.remove('hidden');
+  loadToday();
+  loadCalendar();
+}
+
+function changeDay(delta) {
+  const [y, m, day] = detailDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, day));
+  dt.setUTCDate(dt.getUTCDate() + delta);
+  const key = `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`;
+  if (key > todayDate) return;
+  openDayDetail(key);
+}
+
+function onPickDate(v) {
+  if (!v || v > todayDate) { document.getElementById('datePicker').value = detailDate; return; }
+  openDayDetail(v);
+}
+
+function renderDetail(d) {
+  document.getElementById('detailDateTitle').textContent = d.date + (d.date === todayDate ? '（今天）' : '');
+  const list = document.getElementById('sessionList');
+  if (!d.completeDetails || !d.completeDetails.length) {
+    list.innerHTML = '<div class="empty">暂无完整测试</div>';
+  } else {
+    list.innerHTML = d.completeDetails.map(s => `
+      <div class="session-row">
+        <span class="session-time">${s.start} 开始</span>
+        <span class="session-count">${s.count} 次胎动</span>
+      </div>`).join('');
+  }
+
+  document.getElementById('peakWindowText').textContent = `滑动2小时最高：${d.max2h || 0} 次`;
+  document.getElementById('hourlyChart').innerHTML = buildHourlySvg(d.buckets || new Array(12).fill(0));
+  renderAmpChart();
+  updateRangeUI();
+
+  const analysis = d.analysis || {};
+  const titleEl = document.getElementById('analysisTitle');
+  titleEl.textContent = analysis.title || '暂无';
+  titleEl.style.color = analysis.level === 'ok' ? '#86efac' : analysis.level === 'warn' ? '#fca5a5' : '#fcd34d';
+  document.getElementById('analysisText').textContent = analysis.text || '';
+}
+
+function buildHourlySvg(buckets) {
+  const W = 360, H = 140, padL = 26, padR = 12, padT = 14, padB = 24;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const maxVal = Math.max(3, ...buckets);
+  const stepX = plotW / 12;
+  const pts = buckets.map((v, i) => [padL + (i + 0.5) * stepX, padT + plotH - (v / maxVal) * plotH]);
+  let pathD = '';
+  pts.forEach((p, i) => {
+    if (i === 0) pathD += `M ${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+    else {
+      const prev = pts[i - 1], cx = (prev[0] + p[0]) / 2;
+      pathD += ` C ${cx.toFixed(1)} ${prev[1].toFixed(1)}, ${cx.toFixed(1)} ${p[1].toFixed(1)}, ${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+    }
+  });
+  const areaD = pathD + ` L ${pts[pts.length - 1][0].toFixed(1)} ${(padT + plotH).toFixed(1)} L ${pts[0][0].toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+  let grid = '';
+  for (let g = 0; g <= 3; g++) {
+    const y = padT + plotH - (g / 3) * plotH;
+    grid += `<line class="grid-line" x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}"/>`;
+    grid += `<text class="axis-label" x="${padL - 5}" y="${y + 3}" text-anchor="end">${Math.round((g / 3) * maxVal)}</text>`;
+  }
+  let xLabels = '';
+  [0, 6, 12, 18, 24].forEach(h => {
+    const x = padL + (h / 24) * plotW;
+    xLabels += `<text class="axis-label" x="${x}" y="${H - 6}" text-anchor="middle">${h}:00</text>`;
+  });
+  const dots = pts.map((p, i) => `<circle class="curve-dot" cx="${p[0]}" cy="${p[1]}" r="${buckets[i] > 0 ? 3.2 : 2}"/>`).join('');
+  return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}">
+    <defs><linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity=".65"/><stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </linearGradient></defs>
+    ${grid}<path class="curve-area" d="${areaD}"/><path class="curve-line" d="${pathD}"/>${dots}${xLabels}
+  </svg>`;
+}
+
+function renderAmpChart() {
+  const d = currentDetail;
+  if (!d) return;
+  const clicks = (d.clicks || []).filter(c => {
+    const sec = (Number(c.clicked_at) + 8 * 3600 * 1000) % 86400000 / 1000;
+    return sec >= winStart && sec <= winEnd;
+  });
+  document.getElementById('ampChart').innerHTML = buildAmpSvg(clicks, winStart, winEnd);
+}
+
+function buildAmpSvg(clicks, startSec, endSec) {
+  const W = 360, H = 140, padL = 22, padR = 12, padT = 14, padB = 24;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const span = Math.max(1, endSec - startSec);
+  let svg = `<svg class="chart-svg" viewBox="0 0 ${W} ${H}">`;
+  for (let g = 0; g <= 2; g++) {
+    const y = padT + plotH - (g / 2) * plotH;
+    svg += `<line class="grid-line" x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}"/>`;
+  }
+  [0, 0.25, 0.5, 0.75, 1].forEach(r => {
+    const t = startSec + r * span;
+    const x = padL + r * plotW;
+    svg += `<text class="axis-label" x="${x}" y="${H - 6}" text-anchor="middle">${fmtSec(t).slice(0, 5)}</text>`;
+    svg += `<line class="grid-line" x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}"/>`;
+  });
+  if (!clicks.length) {
+    svg += `<text class="axis-label" x="${W / 2}" y="${H / 2}" text-anchor="middle">该时段无点击</text>`;
+  } else {
+    const groups = {};
+    clicks.forEach(c => {
+      const sec = Math.floor(((Number(c.clicked_at) + 8 * 3600 * 1000) % 86400000) / 1000);
+      groups[sec] = (groups[sec] || 0) + 1;
+    });
+    const maxC = Math.max(1, ...Object.values(groups));
+    Object.keys(groups).forEach(k => {
+      const sec = Number(k);
+      const x = padL + ((sec - startSec) / span) * plotW;
+      const c = groups[k];
+      const h = (c / maxC) * plotH * 0.9;
+      svg += `<line x1="${x.toFixed(2)}" y1="${(padT + plotH).toFixed(2)}" x2="${x.toFixed(2)}" y2="${(padT + plotH - h).toFixed(2)}" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round"/>`;
+    });
+  }
+  svg += `</svg>`;
+  return svg;
+}
+
+function updateRangeUI() {
+  const leftPct = (winStart / 86400) * 100;
+  const rightPct = (winEnd / 86400) * 100;
+  document.getElementById('handleL').style.left = leftPct + '%';
+  document.getElementById('handleR').style.left = rightPct + '%';
+  const fill = document.getElementById('rangeFill');
+  fill.style.left = leftPct + '%';
+  fill.style.width = Math.max(0, rightPct - leftPct) + '%';
+  document.getElementById('timeL').textContent = fmtSec(winStart);
+  document.getElementById('timeR').textContent = fmtSec(winEnd);
+}
+
+function bindDrag(handleId, isLeft) {
+  const handle = document.getElementById(handleId);
+  const wrap = document.getElementById('rangeWrap');
+  let dragging = false;
+  const setByClientX = (clientX) => {
+    const rect = wrap.getBoundingClientRect();
+    let ratio = (clientX - rect.left) / rect.width;
+    ratio = Math.max(0, Math.min(1, ratio));
+    let t = ratio * 86400;
+    if (isLeft) {
+      t = Math.min(t, winEnd - 60);
+      winStart = Math.max(0, t);
+    } else {
+      t = Math.max(t, winStart + 60);
+      winEnd = Math.min(86400, t);
+    }
+    renderAmpChart();
+    updateRangeUI();
+  };
+  handle.addEventListener('pointerdown', e => {
+    dragging = true;
+    handle.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  handle.addEventListener('pointermove', e => { if (dragging) setByClientX(e.clientX); });
+  handle.addEventListener('pointerup', () => { dragging = false; });
+  handle.addEventListener('pointercancel', () => { dragging = false; });
+}
+
+bindDrag('handleL', true);
+bindDrag('handleR', false);
+
+function closePick() {
+  document.getElementById('pickMask').classList.remove('show');
+}
+
+(async function init() {
+  await loadToday();
+  viewYear = Number(todayDate.slice(0, 4));
+  viewMonth = Number(todayDate.slice(5, 7));
+  await loadCalendar();
+})();
 </script>
 </body>
 </html>
