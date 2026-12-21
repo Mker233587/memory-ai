@@ -191,6 +191,88 @@ export async function onRequest(context) {
     return json({ error: 'Method Not Allowed' }, 405);
   }
 
+  // ===== 构建状态 reconcile（管理员 JWT，防止 workflow 失败没写状态） =====
+  if (url.pathname === '/api/ci-status/reconcile' && request.method === 'POST') {
+    const ah = request.headers.get('Authorization') || '';
+    if (!ah.startsWith('Bearer ')) return json({ error: '无权限' }, 401);
+    const uid = await verifyToken(ah.replace('Bearer ', ''), env.JWT_SECRET);
+    if (!uid || Number(uid) !== 1) return json({ error: '无权限' }, 403);
+
+    const repo = env.APK_REPOS
+      ? env.APK_REPOS.split(',').map(s => s.trim()).filter(Boolean)[0]
+      : 'Mker233587/memory-ai-app';
+    const headers = { 'Accept': 'application/vnd.github+json', 'User-Agent': 'memory-ai-assistant' };
+    if (env.GITHUB_TOKEN) headers['Authorization'] = `Bearer ${env.GITHUB_TOKEN}`;
+
+    let ghRun = null;
+    try {
+      const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs?per_page=1`, { headers });
+      if (res.ok) {
+        const d = await res.json();
+        ghRun = (d.workflow_runs || [])[0] || null;
+      }
+    } catch (e) {}
+
+    if (!ghRun) return json({ success: true, reconciled: false, reason: 'github_run_not_found' });
+
+    const ghRunNumber = Number(ghRun.run_number) || 0;
+    const ghConclusion = String(ghRun.conclusion || '').toLowerCase();
+    const ghStatus = String(ghRun.status || '').toLowerCase();
+
+    let mapped = 'building';
+    if (ghStatus === 'completed') {
+      if (ghConclusion === 'success') mapped = 'success';
+      else mapped = 'failure';
+    } else if (ghStatus === 'in_progress' || ghStatus === 'queued' || ghStatus === 'waiting' || ghStatus === 'requested' || ghStatus === 'pending') {
+      mapped = 'building';
+    } else {
+      mapped = 'failure';
+    }
+
+    const row = await env.DB.prepare(
+      'SELECT status, run_number, apk_url, updated_at FROM ci_status WHERE id = 1'
+    ).first();
+    const dbRun = Number(row?.run_number) || 0;
+    const dbStatus = row?.status || 'unknown';
+
+    let needWrite = false;
+    if (ghRunNumber > dbRun) needWrite = true;
+    else if (ghRunNumber === dbRun && mapped !== dbStatus) needWrite = true;
+
+    if (!needWrite) {
+      return json({ success: true, reconciled: false, status: dbStatus, run_number: dbRun, gh_run_number: ghRunNumber, gh_conclusion: ghConclusion });
+    }
+
+    const updatedAt = ghRun.updated_at ? Date.parse(ghRun.updated_at) || Date.now() : Date.now();
+    const apkUrl = mapped === 'success'
+      ? `https://github.com/${repo}/releases/download/build-${ghRunNumber}/bentley.apk`
+      : null;
+
+    await env.DB.prepare(
+      'INSERT OR REPLACE INTO ci_status (id, status, run_number, apk_url, updated_at) VALUES (1, ?, ?, ?, ?)'
+    ).bind(mapped, ghRunNumber, apkUrl, updatedAt).run();
+
+    try {
+      const detail = JSON.stringify({
+        repo,
+        gh_run_number: ghRunNumber,
+        gh_run_id: ghRun.id,
+        gh_status: ghStatus,
+        gh_conclusion: ghConclusion,
+        gh_head_sha: ghRun.head_sha,
+        gh_html_url: ghRun.html_url,
+        db_run_number_before: dbRun,
+        db_status_before: dbStatus,
+        db_status_after: mapped
+      });
+      await env.DB.prepare(
+        'INSERT INTO debug_logs (kind, content, tag) VALUES (?,?,?)'
+      ).bind('text', detail, mapped === 'failure' ? 'ci-reconcile-failure' : 'ci-reconcile').run();
+    } catch (e) {}
+
+    return json({ success: true, reconciled: true, status: mapped, run_number: ghRunNumber, gh_conclusion: ghConclusion });
+  }
+
     // ===== 交互暂存（双鉴权：管理员 JWT 或 DEBUG_TOKEN） =====
   if (url.pathname.startsWith('/api/debug-')) {
     let authorized = false;
