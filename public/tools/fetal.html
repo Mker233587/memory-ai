@@ -343,6 +343,23 @@ async function loadToday() {
   }
 }
 
+async function syncRunningState() {
+  try {
+    const res = await apiFetch('/api/tools/fetal/today');
+    const d = await res.json();
+    if (!res.ok || d.error) return;
+    running = d.running || null;
+    if (running) {
+      remainMs = Number(running.remaining_ms) || Math.max(0, Number(running.end_at) - Date.now());
+    } else {
+      remainMs = 0;
+      stopTimer();
+    }
+    renderTimer();
+    if (d.today) updateTodayUI(d.today);
+  } catch (e) {}
+}
+
 function renderTimer() {
   const timerEl = document.getElementById('timer');
   const btnEl = document.getElementById('testBtn');
@@ -368,7 +385,7 @@ function renderTimer() {
         remainMs = 0;
         renderTimer();
         stopTimer();
-        loadToday();
+        syncRunningState();
         loadCalendar();
         return;
       }
@@ -495,6 +512,12 @@ document.getElementById('ballBtn').addEventListener('click', async () => {
     const d = await res.json();
     if (!res.ok || d.error) throw new Error(d.error || ('HTTP ' + res.status));
     if (d.today && d.today.date) todayDate = d.today.date;
+    if (!d.inSession && running) {
+      running = null;
+      remainMs = 0;
+      stopTimer();
+      renderTimer();
+    }
     updateTodayUI(d.today);
     bumpStat('statTodayClicks');
     bumpStat('statTodayValid');
@@ -722,6 +745,14 @@ bindDrag('handleR', false);
 function closePick() {
   document.getElementById('pickMask').classList.remove('show');
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) syncRunningState();
+});
+
+window.addEventListener('focus', () => {
+  syncRunningState();
+});
 
 (async function init() {
   await loadToday();
